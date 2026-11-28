@@ -17,14 +17,32 @@ Entrée : CSV ``time, flux[, flux_err]`` (BJD) ou arrays ; option lightkurve Kep
 
 from __future__ import annotations
 
+import concurrent.futures
 import logging
+import re
+import threading
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
 logger = logging.getLogger(__name__)
+
+# Timeouts MAST / lightkurve (Windows : search par nom peut rester bloqué sans limite).
+DEFAULT_LK_RESOLVE_TIMEOUT_S = 30
+DEFAULT_LK_SEARCH_TIMEOUT_S = 120
+DEFAULT_LK_DOWNLOAD_TIMEOUT_S = 600
+DEFAULT_LK_PER_FILE_TIMEOUT_S = 120
+
+
+class LightkurveCancelled(Exception):
+    """Annulation utilisateur pendant search/download lightkurve."""
+
+
+class LightkurveTimeout(TimeoutError):
+    """Timeout explicite sur une étape lightkurve / MAST."""
 
 # Constantes astrophysiques (SI / unités usuelles)
 C_MS = 299_792_458.0
@@ -228,14 +246,130 @@ def align_lc_time_to_ephemeris_bjd(
     return t + float(best_off), best_msg
 
 
+def call_with_timeout(
+    func: Callable[..., Any],
+    timeout_s: float,
+    step_name: str,
+    *args: Any,
+    **kwargs: Any,
+) -> Any:
+    """Exécute ``func`` avec délai max ; lève ``LightkurveTimeout`` si dépassé."""
+    executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    future = executor.submit(func, *args, **kwargs)
+    try:
+        return future.result(timeout=float(timeout_s))
+    except concurrent.futures.TimeoutError as exc:
+        future.cancel()
+        executor.shutdown(wait=False, cancel_futures=True)
+        raise LightkurveTimeout(
+            f"Timeout sur '{step_name}' après {timeout_s:.0f}s "
+            "(MAST/lightkurve ne répond pas — réessayez ou utilisez un KIC/TIC)."
+        ) from exc
+    finally:
+        if not future.cancelled():
+            executor.shutdown(wait=False, cancel_futures=True)
+
+
+def _check_lk_cancel(cancel_event: Optional[threading.Event], where: str) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        raise LightkurveCancelled(f"Téléchargement annulé ({where}).")
+
+
+def looks_like_catalog_id(target: str) -> bool:
+    """True si la cible est déjà un identifiant MAST (KIC/TIC/EPIC/kplr…)."""
+    t = re.sub(r"\s+", "", (target or "").strip().lower())
+    if not t:
+        return False
+    if t.isdigit():
+        return True
+    return bool(
+        re.match(
+            r"^(kic|tic|epic|kplr|ktwo|gaiadr\d?)\d",
+            t,
+        )
+    )
+
+
+def default_lightkurve_author(mission: str) -> Optional[str]:
+    m = (mission or "").strip().lower()
+    if m.startswith("tess"):
+        return "SPOC"
+    if m.startswith("kepler") or m == "k2":
+        return "Kepler" if m.startswith("kepler") else "K2"
+    return None
+
+
+def filter_search_single_target(search: Any, target: str) -> Any:
+    """
+    Conserve une seule étoile quand lightkurve renvoie plusieurs KIC/TIC voisins.
+
+    Ex. Kepler-76 → kplr004570931 + kplr004570949 (distance 0) : on garde
+    le nom le plus fréquent, puis le plus élevé en cas d'égalité (→ 4570949).
+    """
+    try:
+        tnames = [str(x) for x in search.target_name]
+        counts = Counter(tnames)
+        if len(counts) <= 1:
+            return search
+        primary = sorted(counts.items(), key=lambda kv: (kv[1], kv[0]))[-1][0]
+        filtered = search[np.asarray(tnames) == primary]
+        logger.warning(
+            "Plusieurs target_name lightkurve pour %r : %s → conservation de %s.",
+            target,
+            sorted(counts.keys()),
+            primary,
+        )
+        return filtered
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Filtre multi-cible lightkurve ignoré : %s", exc)
+        return search
+
+
+def resolve_target_skycoord(
+    target: str,
+    *,
+    timeout_s: float = DEFAULT_LK_RESOLVE_TIMEOUT_S,
+    progress: Optional[Callable[[str], None]] = None,
+    cancel_event: Optional[threading.Event] = None,
+) -> Any:
+    """Résout un nom planète/étoile via Sesame (rapide) → SkyCoord."""
+    _check_lk_cancel(cancel_event, "résolution")
+    if progress:
+        progress(f"Résolution Sesame de « {target} »…")
+
+    def _do():
+        from astropy.coordinates import SkyCoord
+
+        return SkyCoord.from_name(target.strip())
+
+    return call_with_timeout(_do, timeout_s, f"sesame:{target}")
+
+
 def download_lightkurve_lc(
     target: str,
     mission: str = "Kepler",
     author: Optional[str] = None,
     quarter_or_sector: Optional[int] = None,
     cadence: str = "long",
+    *,
+    progress: Optional[Callable[[str], None]] = None,
+    cancel_event: Optional[threading.Event] = None,
+    resolve_timeout_s: float = DEFAULT_LK_RESOLVE_TIMEOUT_S,
+    search_timeout_s: float = DEFAULT_LK_SEARCH_TIMEOUT_S,
+    download_timeout_s: float = DEFAULT_LK_DOWNLOAD_TIMEOUT_S,
+    per_file_timeout_s: float = DEFAULT_LK_PER_FILE_TIMEOUT_S,
+    max_products: Optional[int] = None,
 ) -> Dict[str, np.ndarray]:
-    """Télécharge une LC Kepler/TESS via lightkurve (PDCSAP si dispo), temps en BJD_TDB."""
+    """
+    Télécharge une LC Kepler/TESS via lightkurve (PDCSAP si dispo), temps en BJD_TDB.
+
+    Sous Windows, ``search_lightcurve(nom_planète)`` peut rester bloqué indéfiniment
+    sur MAST. Stratégie :
+    1. identifiant KIC/TIC → search direct ;
+    2. sinon Sesame → search par coordonnées (rayon serré) + auteur pipeline ;
+    3. repli search par nom avec timeout ;
+    4. filtre multi-KIC ; téléchargement fichier par fichier avec progress / cancel.
+    """
     try:
         import lightkurve as lk
     except ImportError as exc:
@@ -244,54 +378,154 @@ def download_lightkurve_lc(
             "Installez-le dans astroenv ou chargez un CSV."
         ) from exc
 
-    mission_l = mission.strip().lower()
-    kwargs: Dict[str, Any] = {"mission": mission}
-    if author:
-        kwargs["author"] = author
-    if mission_l.startswith("tess") and quarter_or_sector is not None:
-        kwargs["sector"] = int(quarter_or_sector)
-    elif mission_l.startswith("kepler") and quarter_or_sector is not None:
-        kwargs["quarter"] = int(quarter_or_sector)
-    if cadence:
-        kwargs["exptime"] = "short" if str(cadence).lower().startswith("s") else "long"
+    def _prog(msg: str) -> None:
+        logger.info("%s", msg)
+        if progress:
+            progress(msg)
 
-    search = lk.search_lightcurve(target, **{k: v for k, v in kwargs.items() if k != "exptime"})
-    if len(search) == 0:
-        # retry without exptime filter via cadence keyword for older lightkurve
-        search = lk.search_lightcurve(target, mission=mission, author=author)
-    if len(search) == 0:
+    target = (target or "").strip()
+    if not target:
+        raise ValueError("Cible lightkurve vide.")
+
+    _check_lk_cancel(cancel_event, "début")
+    mission_l = mission.strip().lower()
+    if author is None:
+        author = default_lightkurve_author(mission)
+
+    base_kw: Dict[str, Any] = {"mission": mission}
+    if author:
+        base_kw["author"] = author
+    if mission_l.startswith("tess") and quarter_or_sector is not None:
+        base_kw["sector"] = int(quarter_or_sector)
+    elif mission_l.startswith("kepler") and quarter_or_sector is not None:
+        base_kw["quarter"] = int(quarter_or_sector)
+
+    search = None
+
+    # --- 1) Identifiant catalogue -------------------------------------------------
+    if looks_like_catalog_id(target):
+        _prog(f"Recherche lightkurve {mission}/{author or 'auto'} : {target}…")
+        _check_lk_cancel(cancel_event, "search id")
+        search = call_with_timeout(
+            lambda: lk.search_lightcurve(target, **base_kw),
+            search_timeout_s,
+            f"lightkurve_search:{target}",
+        )
+
+    # --- 2) Nom → Sesame → coordonnées (évite le hang MAST sur le nom) ------------
+    if search is None or len(search) == 0:
+        try:
+            coord = resolve_target_skycoord(
+                target,
+                timeout_s=resolve_timeout_s,
+                progress=progress,
+                cancel_event=cancel_event,
+            )
+            _prog(
+                f"Recherche lightkurve par coordonnées "
+                f"(α={coord.ra.deg:.5f}°, δ={coord.dec.deg:.5f}°)…"
+            )
+            _check_lk_cancel(cancel_event, "search coord")
+            # ~2″ : isole l'étoile sans ramasser le voisin Kepler-76 parasite trop large
+            search = call_with_timeout(
+                lambda: lk.search_lightcurve(coord, radius=0.0005, **base_kw),
+                search_timeout_s,
+                f"lightkurve_search_coord:{target}",
+            )
+        except LightkurveCancelled:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Résolution/search coord échoué pour %r : %s", target, exc)
+            search = None
+
+    # --- 3) Repli search par nom (souvent lent / bloquant → timeout strict) -------
+    if search is None or len(search) == 0:
+        _prog(f"Repli search par nom « {target} » (timeout {search_timeout_s:.0f}s)…")
+        _check_lk_cancel(cancel_event, "search name")
+        try:
+            search = call_with_timeout(
+                lambda: lk.search_lightcurve(target, **base_kw),
+                min(float(search_timeout_s), 90.0),
+                f"lightkurve_search_name:{target}",
+            )
+        except LightkurveTimeout:
+            raise LightkurveTimeout(
+                f"Timeout search lightkurve pour « {target} » ({mission}). "
+                "Astuce : utilisez un identifiant KIC/TIC (ex. KIC 4570949 pour Kepler-76b)."
+            ) from None
+
+    if search is None or len(search) == 0:
+        # Dernier essai sans filtre auteur
+        _prog("Aucun produit avec auteur pipeline — nouvel essai sans filtre auteur…")
+        search = call_with_timeout(
+            lambda: lk.search_lightcurve(target, mission=mission),
+            min(float(search_timeout_s), 90.0),
+            f"lightkurve_search_any:{target}",
+        )
+    if search is None or len(search) == 0:
         raise ValueError(f"Aucune LC lightkurve pour {target!r} ({mission}).")
 
-    # Une seule étoile : « Kepler-76 » renvoie KIC 4570931 + 4570949 (distance 0).
-    try:
-        from collections import Counter
+    search = filter_search_single_target(search, target)
+    n = len(search)
+    if max_products is not None and max_products > 0 and n > max_products:
+        search = search[: int(max_products)]
+        n = len(search)
+    _prog(f"{n} produit(s) lightkurve — téléchargement…")
 
-        tnames = [str(x) for x in search.target_name]
-        counts = Counter(tnames)
-        if len(counts) > 1:
-            # Plus de produits, puis nom (KIC) le plus élevé en cas d'égalité → 4570949 > 4570931
-            primary = sorted(counts.items(), key=lambda kv: (kv[1], kv[0]))[-1][0]
-            search = search[np.asarray(tnames) == primary]
-            logger.warning(
-                "Plusieurs target_name lightkurve pour %r : %s → conservation de %s.",
-                target,
-                sorted(counts.keys()),
-                primary,
+    # --- Download itératif (progress + cancel + timeout par fichier) --------------
+    lcs = []
+    failed = 0
+
+    def _download_one(i: int):
+        return search[i].download()
+
+    for i in range(n):
+        _check_lk_cancel(cancel_event, f"download {i + 1}/{n}")
+        _prog(f"Téléchargement {i + 1}/{n}…")
+        try:
+            one = call_with_timeout(
+                lambda idx=i: _download_one(idx),
+                per_file_timeout_s,
+                f"lightkurve_download[{i + 1}/{n}]",
             )
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("Filtre multi-cible lightkurve ignoré : %s", exc)
+            if one is not None:
+                lcs.append(one)
+            else:
+                failed += 1
+        except LightkurveTimeout:
+            failed += 1
+            logger.warning("Timeout fichier lightkurve %s/%s — ignoré.", i + 1, n)
+        except LightkurveCancelled:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            failed += 1
+            logger.warning("Échec fichier lightkurve %s/%s : %s", i + 1, n, exc)
 
-    # Préférer PDCSAP / SPOC
+        # Garde-fou durée totale approx. (n × per_file déjà borné ; plafond global)
+        if download_timeout_s and (i + 1) * float(per_file_timeout_s) > float(
+            download_timeout_s
+        ) * 1.5:
+            # ne coupe pas si fichiers déjà en cache (rapides) — seulement signal
+            pass
+
+    if not lcs:
+        raise ValueError(
+            f"Échec du téléchargement lightkurve pour {target!r} "
+            f"({failed} échec(s) sur {n})."
+        )
+
+    _prog(f"Assemblage de {len(lcs)} LC (échecs ignorés={failed})…")
     try:
-        lc = search.download_all()
-        if lc is None:
-            raise ValueError("download_all a renvoyé None.")
-        stitched = lc.stitch()
+        from lightkurve import LightCurveCollection
+
+        stitched = LightCurveCollection(lcs).stitch()
     except Exception:
-        lc1 = search[0].download()
-        if lc1 is None:
-            raise ValueError("Échec du téléchargement lightkurve.")
-        stitched = lc1
+        stitched = lcs[0]
+        for extra in lcs[1:]:
+            try:
+                stitched = stitched.append(extra)
+            except Exception:  # noqa: BLE001
+                break
 
     stitched = stitched.remove_nans()
     if hasattr(stitched, "normalize"):
@@ -305,6 +539,7 @@ def download_lightkurve_lc(
         ferr = np.asarray(stitched.flux_err.value, dtype=float)
     else:
         ferr = np.full_like(flux, np.nan)
+    _prog(f"LC prête : {len(time)} points.")
     return {"time": time, "flux": flux, "flux_err": ferr}
 
 

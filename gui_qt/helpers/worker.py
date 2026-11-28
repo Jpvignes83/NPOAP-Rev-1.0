@@ -29,8 +29,12 @@ class Worker(QObject):
 
     @Slot()
     def run(self) -> None:
+        kwargs = dict(self._kwargs)
+        # Permet à l'appelant de passer progress=None : on branche le signal Qt.
+        if "progress" in kwargs and kwargs["progress"] is None:
+            kwargs["progress"] = lambda msg: self.progress.emit(str(msg))
         try:
-            result = self._fn(*self._args, **self._kwargs)
+            result = self._fn(*self._args, **kwargs)
         except Exception as exc:
             self.error.emit(str(exc))
             return
