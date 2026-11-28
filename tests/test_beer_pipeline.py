@@ -100,6 +100,15 @@ def test_beer_target_name_candidates_kepler_spaced():
     assert "Kepler-76b" in cands
 
 
+def test_ascii_planet_slug_for_results_filename():
+    from gui_qt.beer_tab import _ascii_planet_slug
+
+    assert _ascii_planet_slug("Kepler-76 b") == "Kepler-76_b"
+    assert _ascii_planet_slug("HAT-P-7 b").endswith("b")
+    assert "-results.txt" not in _ascii_planet_slug("x")
+    assert _ascii_planet_slug("") == "beer"
+
+
 def test_beer_fields_from_planet_params_half_phase():
     pl = SimpleNamespace(
         period_d=2.0,

@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import logging
+import re
+import unicodedata
 from pathlib import Path
 from typing import Any, Optional
 
@@ -28,6 +30,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from gui_qt.helpers.filedialog import get_existing_directory
 
 from core.beer_pipeline import (
     HAT_P_7_BEER_PRESET,
@@ -65,6 +69,20 @@ def _pct(p: float) -> str:
     return f"{100.0 * float(np.clip(p, 0.0, 1.0)):.0f} %"
 
 
+def _ascii_planet_slug(name: str) -> str:
+    """Nom planète → slug ASCII pour `{slug}-results.txt` (ex. Kepler-76 b → Kepler-76_b)."""
+    raw = " ".join(str(name or "").strip().split())
+    if not raw:
+        return "beer"
+    # Décompose accents puis ne garde que ASCII
+    norm = unicodedata.normalize("NFKD", raw)
+    ascii_s = norm.encode("ascii", "ignore").decode("ascii")
+    ascii_s = ascii_s.replace(" ", "_")
+    ascii_s = re.sub(r"[^\w.\-]+", "_", ascii_s, flags=re.UNICODE)
+    ascii_s = re.sub(r"_+", "_", ascii_s).strip("._-")
+    return ascii_s or "beer"
+
+
 class BeerTab(QWidget):
     """Panneau BEER (Ciel profond)."""
 
@@ -75,6 +93,7 @@ class BeerTab(QWidget):
         self._thread = None
         self._worker = None
         self._pending_lk_status: str = ""
+        self._catalog_planet_name: str = ""
         self._build_ui()
         self._apply_hatp7_preset()
 
@@ -213,12 +232,21 @@ class BeerTab(QWidget):
         self.out_text.setReadOnly(True)
         self.out_text.setMinimumHeight(220)
         ov.addWidget(self.out_text)
+        btn_row = QHBoxLayout()
+        self.btn_save_results = QPushButton("Sauvegarder résultats…")
+        self.btn_save_results.setToolTip(
+            "Choisir un dossier et écrire {nom_planete}-results.txt (texte des résultats BEER)."
+        )
+        self.btn_save_results.clicked.connect(self._save_results)
         self.btn_reset = QPushButton("Reset")
         self.btn_reset.setToolTip(
             "Effacer les résultats et les graphiques pour relancer avec d’autres paramètres."
         )
         self.btn_reset.clicked.connect(self._reset_results)
-        ov.addWidget(self.btn_reset)
+        btn_row.addWidget(self.btn_save_results)
+        btn_row.addWidget(self.btn_reset)
+        btn_row.addStretch(1)
+        ov.addLayout(btn_row)
         left.addWidget(g_out)
         left.addStretch(1)
 
@@ -262,6 +290,31 @@ class BeerTab(QWidget):
         else:
             self.status.setText("Reset — chargez une LC, puis lancez l’analyse.")
 
+    def _planet_name_for_file(self) -> str:
+        name = (self._catalog_planet_name or self.target_edit.text() or "").strip()
+        return name or "beer"
+
+    def _save_results(self) -> None:
+        text = self.out_text.toPlainText().strip()
+        if not text:
+            QMessageBox.information(
+                self,
+                "Sauvegarde",
+                "Aucun résultat à sauvegarder — lancez d’abord l’analyse BEER.",
+            )
+            return
+        folder = get_existing_directory(self, "Dossier pour les résultats BEER", "")
+        if not folder:
+            return
+        slug = _ascii_planet_slug(self._planet_name_for_file())
+        path = Path(folder) / f"{slug}-results.txt"
+        try:
+            path.write_text(text + "\n", encoding="utf-8")
+        except OSError as exc:
+            QMessageBox.warning(self, "Sauvegarde", str(exc))
+            return
+        self.status.setText(f"Résultats sauvegardés : {path}")
+
     def _apply_hatp7_preset(self) -> None:
         p = HAT_P_7_BEER_PRESET
         mapping = {
@@ -283,6 +336,7 @@ class BeerTab(QWidget):
             if k in self.spins:
                 self.spins[k].setValue(float(v))
         self.target_edit.setText("HAT-P-7")
+        self._catalog_planet_name = "HAT-P-7 b"
         self.eph_source_label.setText("Source catalogue : préset HAT-P-7 b (littérature).")
         self.status.setText("Préset HAT-P-7 b chargé.")
 
@@ -307,6 +361,8 @@ class BeerTab(QWidget):
             w.setValue(min(max(v, w.minimum()), w.maximum()))
             filled += 1
         name = str(payload.get("name") or "").strip()
+        if name:
+            self._catalog_planet_name = name
         source = str(payload.get("source") or "").strip() or "—"
         self.eph_source_label.setText(
             f"Source catalogue : {source}"
