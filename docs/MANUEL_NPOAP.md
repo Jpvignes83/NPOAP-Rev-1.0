@@ -201,12 +201,25 @@ Fichiers & Calibration ; Astrométrie ; Post-traitement ; Qualité ; Visualisati
 
 ### 6.2 Détection SPDE
 
-**Module** : `gui_qt/source_detection_tab.py` — pipeline `core/spde_pipeline.py` + `core/lca_analysis.py`.  
-Référence : *Dai et al. (2023)*, RAA 23:055011 (*Synchronous Photometry Data Extraction*).
+**Module** : `gui_qt/source_detection_tab.py` — pipeline `core/spde_pipeline.py` + `core/lca_analysis.py`.
 
-### À quoi ça sert
+### Résumé — Dai, Zhou & Cao (2023)
 
-**SPDE** extrait **automatiquement** des courbes de lumière pour **toutes les étoiles détectées** dans une **série temporelle** d’images (plein champ), sans choisir manuellement T1 / comparateurs comme dans HOPS ou les onglets photométrie ciblée. Enchaînement interne typique :
+**Citation complète** : Dai, Z.-B., Zhou, H. & Cao, J. 2023, *Full-frame data reduction method: a data mining tool to detect the potential variations in optical photometry*, *Research in Astronomy and Astrophysics*, **23**, 055011. DOI [10.1088/1674-4527/acc29e](https://doi.org/10.1088/1674-4527/acc29e) ; arXiv:[2304.06207](https://arxiv.org/abs/2304.06207).
+
+Les auteurs (Observatoires du Yunnan / CAS et Université du Yunnan) proposent une méthode de **réduction photométrique plein champ** pour valoriser les séries temporelles prises aux télescopes sol au sol de petit/moyen diamètre. La photométrie différentielle classique ne traite souvent qu’une cible + 1–2 comparateurs et **abandonne** le reste du champ : SPDE vise à **surveiller indifféremment toutes les étoiles** du FOV afin de détecter des variations dans des objets jugés « constants », à faible coût, en complément des grands surveys (Kepler, Gaia, CRTS, etc.) dont l’échantillonnage (~1–2 poses/jour) renseigne peu sur la variabilité à court terme.
+
+**SPDE** (*Synchronous Photometry Data Extraction*) est un pipeline Python fondé sur l’écosystème **Astropy** (**ccdproc**, **photutils**/DAOPHOT, **astroquery**). Il enchaîne cinq étapes : (1) classification des images, (2) pré-traitement / calibration, (3) choix d’une image de référence (qualité, max. de sources), (4) appariement automatique malgré les dérives de pointage (triangles de repères / étoiles brillantes), (5) photométrie d’ouverture à anneau pour chaque source appariée, puis sélection des **meilleures** courbes différentielles. Le logiciel n’est pas conçu pour un survey robotisé massif, mais pour des séries de quelques heures typiques d’observations ciblées.
+
+**LCA** (*Light Curve Analysis*) exploite ensuite les productions SPDE : séparation / démonstration des variations, marquage sur l’image de référence, et **cross-identification** (SIMBAD, catalogues VizieR multi-longueurs d’onde) pour préparer des analyses ultérieures. Les auteurs classent provisoirement les courbes suspectes en types **périodique**, **transitoire** et **particulière**.
+
+**Résultats publiés** : deux séries sur des variables cataclysmiques — RX J2102.0+3359 (ARCSAT 0,5 m, ~158 poses) et Paloma J0524+4244 (Xinglong 0,85 m, ~182 poses) — ont produit respectivement **363** et **641** courbes optimales ; un croisement SIMBAD a retrouvé **23** objets connus ; LCA a signalé **32** courbes potentiellement variables (18 + 14). Les paramètres DAOPHOT (σ, FWHM, seuil) et la qualité de série (grades) conditionnent le succès du matching.
+
+Dans NPOAP, l’onglet **Détection SPDE** reprend cette logique métier (SPDE + LCA) pour un usage interactif Qt après CCDProc.
+
+### À quoi ça sert (dans NPOAP)
+
+**SPDE** extrait **automatiquement** des courbes de lumière pour **toutes les étoiles détectées** dans une **série temporelle** d’images (plein champ), sans choisir manuellement T1 / comparateurs comme dans HOPS ou les onglets photométrie ciblée. Enchaînement interne typique (aligné sur Dai et al.) :
 
 1. Classification / tri des images
 2. Pré-traitement (calibration si demandée)
@@ -214,9 +227,9 @@ Référence : *Dai et al. (2023)*, RAA 23:055011 (*Synchronous Photometry Data E
 4. Appariement des étoiles entre poses (triangles de repères)
 5. Photométrie d’ouverture à anneau pour chaque source
 
-**LCA** (*Light Curve Analysis*) enchaîne ensuite : analyse des courbes SPDE, séparation variables / constantes (seuil de variation), recherche de périodicité, classification et rapport — utile pour un **criblage** de variables dans le champ.
+**LCA** enchaîne : analyse des courbes SPDE, séparation variables / constantes, recherche de périodicité, classification et rapport — **criblage** de variables dans le champ.
 
-Ce n’est **pas** un substitut à HOPS (transits exoplanètes guidés) ni à STDPipe (transitoires par soustraction d’images) : c’est une chaîne **multi-étoiles / multi-époques** orientée survey de champ.
+Ce n’est **pas** un substitut à HOPS (transits exoplanètes guidés) ni à STDPipe (transitoires par soustraction d’images) : c’est une chaîne **multi-étoiles / multi-époques** orientée survey de champ, fidèle à l’esprit de Dai et al. (2023).
 
 ### Quand l’utiliser
 
