@@ -1,8 +1,8 @@
 # Manuel NPOAP Rev. 1.0
 
-Source Markdown du PDF [`doc/NPOAP-MANUEL.pdf`](../doc/NPOAP-MANUEL.pdf). Interface produit : **Qt** (`main_qt.py` / `LANCER_NPOAP_QT_ASTROENV.bat`). Les onglets actifs sont pilotés par `tabs_enabled.json` (et, à défaut, `config/tabs_config.py`).
+Source Markdown du PDF [`doc/NPOAP-MANUEL.pdf`](../doc/NPOAP-MANUEL.pdf). Interface produit : **Qt** (`main_qt.py` / `LANCER_NPOAP_QT_ASTROENV.bat`). Onglets actifs : `tabs_enabled.json`.
 
-Manuel HOPS dédié : [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf). Guide utilisateur long : `docs/MANUEL_UTILISATEUR.md`.
+Manuel HOPS : [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf). Référence longue : `docs/MANUEL_UTILISATEUR.md`.
 
 ---
 
@@ -29,309 +29,437 @@ Manuel HOPS dédié : [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf). Guide uti
 
 ## 1. Présentation et lancement
 
-**NPOAP** (*Night Photometry and Observation Analysis Platform*) assemble des outils Python d’astrophysique : réduction CCD, astrométrie, photométrie (exoplanètes, astéroïdes, transitoires, variables), occultations, spectroscopie, catalogues et observation de nuit.
+**NPOAP** assemble réduction CCD, astrométrie, photométrie (exoplanètes, astéroïdes, transitoires, variables), occultations, spectroscopie, catalogues et préparation de nuit.
 
-- Shell Qt : `gui_qt/main_window.py` (QTabWidget).
-- HOPS reste une UI **Tk** en processus externe (`gui_qt/hops_panel.py`).
-- Installation : `INSTALLER_NPOAP_AUTONOME_WINDOWS.bat` / `INSTALLER_NPOAP_ASTROENV_WINDOWS.bat` → environnement Conda **`astroenv`** (Python 3.11).
-- Lancement : `LANCER_NPOAP_QT_ASTROENV.bat` ou `python main_qt.py`.
+- Shell : `gui_qt/main_window.py`. HOPS = process Tk externe (`gui_qt/hops_panel.py`).
+- Install : `INSTALLER_NPOAP_AUTONOME_WINDOWS.bat` → Conda **`astroenv`** (Python 3.11).
+- Lancer : `LANCER_NPOAP_QT_ASTROENV.bat` ou `python main_qt.py`.
+- Config : `config.json` (ne pas committer). Profil utilisateur : `~/.npoap` (Windows : `C:\Users\<compte>\.npoap`).
 
-Configuration locale typique : `config.json` (observatoire, matériel, clé Astrometry.net) — ne pas pousser sur GitHub.
+Dans un projet d’images, NPOAP crée souvent `science/`, `output/`, `output/calibrated/`, `output/astrometry/`, etc.
 
 ---
 
 ## 2. Activation des onglets
 
-Fichier racine **`tabs_enabled.json`** (prioritaire au build autonome). Clés booléennes, par exemple :
-
-| Clé | Onglet UI |
-|-----|-----------|
-| `home` | Accueil (toujours monté) |
+| Clé `tabs_enabled.json` | Onglet UI |
+|-------------------------|-----------|
+| `home` | Accueil |
 | `ephemerides` | Observation de la Nuit |
 | `nina_control` | Contrôle NINA |
-| `data_reduction` | Réduction de Données (+ sous-onglets) |
+| `data_reduction` | Réduction de Données |
 | `photometry_exoplanets` / `data_analysis` | Photométrie Exoplanètes |
 | `asteroid_photometry` | Photométrie Astéroïdes |
 | `occultations` | Occultation |
 | `transient_photometry` | Photométrie Transitoires |
-| `binary_stars` / `easy_lucky_imaging` / `variable_stars` | Sous-onglets de **Étoiles** |
+| `binary_stars` / `easy_lucky_imaging` / `variable_stars` | Sous-onglets **Étoiles** |
 | `cluster_analysis` | Analyse d’amas |
 | `spectroscopy` | Spectroscopie |
 | `catalogues` | Catalogues |
 
-Ordre d’affichage : `gui_qt/tabs_loader.py` → `TAB_PLACEHOLDERS`. Les trois clés « étoiles » sont regroupées sous un onglet parent **Étoiles**.
+Ordre : `gui_qt/tabs_loader.py` → `TAB_PLACEHOLDERS`.
 
 ---
 
 ## 3. Accueil
 
-**Module** : `gui_qt/home_tab.py` — onglet **Accueil**.
+**Module** : `gui_qt/home_tab.py`.
 
-### Rôle
+### Panneaux
 
-Point d’entrée : identité de version, configuration observatoire / matériel, clé API Astrometry.net, affiliations / bibliographie, calculateur d’échelle de pixel.
+Matériel (focale, pixel, gain, saturation…), observatoire (lat/lon/alt/TZ), clé **Astrometry.net**, échelle pixel/focale, affiliations / bibliographie.
 
-### Panneaux principaux
+### Workflow détaillé
 
-- **Configuration du matériel** — diamètre, focale, capteur, binning, taille de pixel, gain (e⁻/ADU), read-noise, dark, limites linéarité / saturation.
-- **Observatoire** — nom, latitude, longitude, altitude, fuseau (utilisé par Observation de la nuit, Occultations, etc.).
-- **Clé API Astrometry.net** — enregistrement local pour le plate solve.
-- **Échelle pixel vs focale** — graphique d’aide au dimensionnement.
-- Affichages annexes : affiliations, articles / bibliographie selon `config.json`.
+**Prérequis** : installation `astroenv` OK ; droits d’écriture sur le dossier NPOAP.
 
-Les valeurs sont lues / écrites dans `config.json` à la racine du dépôt (ou du dossier d’installation).
+**Étapes**
+
+1. Ouvrir **Accueil** au premier lancement.
+2. Renseigner le **site** (coordonnées exactes → éphémérides, occultations, altitude).
+3. Renseigner le **matériel** (focale, taille de pixel, binning → échelle "/px).
+4. Saisir le **gain caméra** (e⁻/ADU) si connu (PTC ou constructeur) — utile HOPS / SNR / photométrie.
+5. Enregistrer la **clé API Astrometry.net** (plate solve NOVA).
+6. Sauvegarder la config (`config.json`).
+
+**Entrées** : valeurs manuelles / fichier `config.json` existant.  
+**Sorties** : `config.json` mis à jour ; paramètres lus par les autres onglets.
+
+**Enchaînement typique** : Accueil → Observation de la Nuit ou Réduction.
+
+**Pièges**
+
+- Coordonnées site fausses → altitudes / cartes occultation décalées.
+- Gain absent ou ≤ 0 → SNR HOPS affiché « - » ; photométrie moins fiable.
+- Clé API vide → échec plate solve NOVA (repli WSL/`solve-field` possible).
 
 ---
 
 ## 4. Observation de la Nuit
 
-**Clé** : `ephemerides` — **module** : `gui_qt/night_observation/` — libellé **Observation de la Nuit**.
-
-### Rôle
-
-Préparer la nuit : catalogues d’objets observables, paramètres de site / horizon, liste cochable, graphique d’altitude, lien vers NINA et occultations.
+**Clé** : `ephemerides` — `gui_qt/night_observation/`.
 
 ### Panneaux
 
-1. **Catalogues** — sources d’éphémérides (ExoClock, NASA Exoplanet Archive, MPC, etc. selon build).
-2. **Paramètres** — date, horizon, filtres d’affichage.
-3. **Transitoires (Astro-COLIBRI)** — événements transitoires complémentaires.
-4. **Ajouter un objet (manuel)** — saisie hors catalogue.
-5. **Objets observables** — table avec cases à cocher (alimente Contrôle NINA).
-6. **Graphique d’altitude** — évolution au cours de la nuit.
+Catalogues ; Paramètres ; Transitoires Astro-COLIBRI ; Ajout manuel ; Objets observables (☑) ; Graphique d’altitude.
 
-Dialogues de détails objet / Astro-COLIBRI disponibles depuis la liste.
+### Workflow détaillé
+
+**Prérequis** : site renseigné (Accueil) ; réseau pour catalogues en ligne (ExoClock, NASA, MPC…).
+
+**Étapes**
+
+1. Choisir la **date / nuit** et les paramètres d’horizon.
+2. Activer les **catalogues** voulus ; lancer le calcul d’éphémérides.
+3. (Option) interroger **Astro-COLIBRI** pour les transitoires.
+4. Ajouter au besoin un objet **manuel**.
+5. Consulter le **graphique d’altitude** ; cocher les cibles à suivre.
+6. Ouvrir les fiches détail si besoin.
+
+**Entrées** : date, site, filtres catalogue, nom d’objet manuel.  
+**Sorties** : liste d’objets (état ☑) consommée par **Contrôle NINA** ; éventuel export JSON séquence NINA selon build.
+
+**Enchaînement** : Accueil → Observation de la Nuit → Contrôle NINA (et/ou Occultation).
+
+**Pièges**
+
+- Sans réseau, certaines sources (ExoClock `planets_json`, MPC) échouent — vérifier le journal.
+- Objet coché mais sous l’horizon : inutile pour NINA.
+- Confondre préfixe **[ExoClock]** / **[NASA]** : catalogues différents, paramètres parfois divergents.
 
 ---
 
 ## 5. Contrôle NINA
 
-**Clé** : `nina_control` — **module** : `gui_qt/nina_control_tab.py`.
-
-### Rôle
-
-Piloter **NINA** (Nighttime Imaging 'N' Astronomy) via l’**API HTTP** avancée, en s’appuyant sur les cibles cochées dans Observation de la Nuit.
+**Clé** : `nina_control` — `gui_qt/nina_control_tab.py`.
 
 ### Panneaux
 
-- **Connexion NINA (HTTP)** — hôte, port, test de connexion, slew / capture de test.
-- **Séquence (cibles ☑ Observation de la Nuit)** — construction / lancement de séquence multi-cibles / multi-filtres.
-- **Journal** — messages d’exécution.
+Connexion HTTP ; Séquence depuis cibles ☑ ; Journal.
 
-Prérequis : NINA installé et API avancée activée sur le PC télescope. L’onglet reçoit une référence vers `NightObservationTab` pour lire les cases cochées.
+### Workflow détaillé
+
+**Prérequis** : NINA démarré sur le PC télescope ; **API avancée HTTP** activée ; firewall OK ; cibles cochées dans Observation de la Nuit.
+
+**Étapes**
+
+1. Saisir hôte / port NINA ; **tester la connexion**.
+2. Vérifier équipement (monture, caméra) côté NINA.
+3. Option : **slew** / capture test.
+4. Construire la **séquence** à partir des ☑ (filtres, poses selon UI).
+5. Lancer ; suivre le **journal**.
+
+**Entrées** : URL API ; liste des cibles cochées.  
+**Sorties** : commandes NINA (slew, captures, séquence) ; logs dans le panneau.
+
+**Enchaînement** : Observation de la Nuit → Contrôle NINA → (nuit) → Réduction le lendemain.
+
+**Pièges**
+
+- API non activée ou mauvais port → timeout.
+- Aucune cible ☑ → séquence vide.
+- NPOAP et NINA sur machines distinctes : utiliser l’IP LAN, pas seulement `localhost`.
 
 ---
 
 ## 6. Réduction de Données
 
-**Clé** : `data_reduction` — onglet parent avec **deux sous-onglets**.
+**Clé** : `data_reduction` — sous-onglets **CCDProc** + **Détection SPDE**.
 
-### 6.1 CCDProc
+### 6.1 CCDProc — panneaux
 
-**Module** : `gui_qt/data_reduction_tab.py`.
+Fichiers & Calibration ; Astrométrie ; Post-traitement ; Qualité ; Visualisation ; Édition ; PTC éventuel.
 
-1. **Fichiers & Calibration** — bias / dark / flat / science, lancement de la réduction.
-2. **Astrométrie (Plate Solving)** — NOVA / solve-field selon config et clé API.
-3. **Post-Traitement** — alignement WCS, empilement, etc.
-4. **Qualité des images** — métriques sur science ou calibrées.
-5. **Visualisation** — aperçu des frames.
-6. **Édition des images** — opérations ponctuelles sur FITS.
+### Workflow CCDProc
 
-Peut inclure des outils PTC (Photon Transfer Curve) pour caractériser le gain caméra (lié à `config.json`).
+**Prérequis** : jeux bias / dark / flat / science cohérents (température, binning) ; `reproject` pour alignement WCS ; clé API ou WSL+`solve-field` pour l’astrométrie.
 
-### 6.2 Détection SPDE
+**Étapes**
 
-**Module** : `gui_qt/source_detection_tab.py`.
+1. Choisir le **répertoire de travail** (images brutes) — NPOAP prépare `science/`, `output/`, …
+2. Lancer la **calibration** → masters dans `output/` ; calibrées dans `output/calibrated/`.
+3. (Option) **PTC** pour mesurer/enregistrer le gain dans `config.json` et l’en-tête `GAIN`.
+4. **Plate solve** (NOVA → `output/astrometry/` ou solve local → WCS dans `science/`).
+5. **Aligner (WCS)** si besoin → `science/aligned/`.
+6. Empiler / post-traiter selon besoin ; contrôler la **qualité**.
 
-1. **Sélection des fichiers**
-2. **Calibration (optionnel)**
-3. **Paramètres SPDE** — détection de sources
-4. **Paramètres LCA** — analyse associée
+**Entrées** : FITS bruts + calibrations.  
+**Sorties** : `master_*.fits`, `output/calibrated/`, images WCS, `science/aligned/`.
+
+**Enchaînement** : CCDProc → Photométrie (exo / astéroïdes / transitoires / variables).
+
+**Pièges**
+
+- Mélanger binning / filtres dans un même run.
+- Astrométrie sur non calibrées → échecs / WCS médiocre.
+- Oublier `reproject` → bouton alignement inopérant.
+- Gain PTC non sauvé → incohérence SNR aval.
+
+### 6.2 Détection SPDE — workflow
+
+1. Sélectionner les FITS (idéalement calibrés / WCS).
+2. Calibration optionnelle si besoin.
+3. Régler paramètres **SPDE** puis **LCA**.
+4. Lancer détection ; contrôler la liste de sources.
+
+**Piège** : paramètres trop agressifs → fausses détections sur fond bruité.
 
 ---
 
 ## 7. Photométrie Exoplanètes
 
-**Clés** : `photometry_exoplanets` (ou `data_analysis`) — **module** : `gui_qt/photometry_exoplanets_tab.py`.
+**Clés** : `photometry_exoplanets` / `data_analysis` — `gui_qt/photometry_exoplanets_tab.py`.
 
-Organisation en **deux colonnes** :
+### 7.1 Panneau HOPS (gauche)
 
-### 7.1 Panneau gauche — HOPS modifié
+Installer ZIP ; Lancer/Arrêter ; journal. Détail : `doc/HOPS-MANUEL.pdf`.
 
-**Module** : `gui_qt/hops_panel.py`.
+### Workflow HOPS (depuis NPOAP)
 
-- Installer / Réinstaller depuis `external_apps/hopsmodified.zip`
-- Lancer / Arrêter / Réinitialiser (processus Tk dédié)
-- Journal stdout/stderr, statut de version
-- Détail opérationnel : [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf)
+**Prérequis** : `tkinter` dans `astroenv` ; `external_apps/hopsmodified.zip` ; FITS science+calib dans **un** dossier, préfixes distincts.
 
-### 7.2 Panneau droit — Workflow ExoPlanetPie natif
+**Étapes**
 
-Sous-onglets du notebook :
+1. **Installer / Réinstaller (ZIP)** si besoin.
+2. **Lancer HOPS** (fenêtre Tk à côté).
+3. Suivre les 6 étapes HOPS (Data & Target → Fitting) — voir manuel HOPS.
+4. Exporter ExoClock / ETD / AAVSO depuis le fitting.
+5. Arrêter HOPS depuis le panneau Qt.
 
-| Sous-onglet | Contenu |
-|-------------|---------|
-| **A. Satellite Data** | Recherche / téléchargement TESS–Kepler–K2 via **lightkurve** / MAST |
-| **B. NASA / AAVSO** | Sources complémentaires de courbes |
-| **C. Get Planet** | Éphémérides et paramètres système (ExoClock / NASA), édition |
-| **D. Prepare Data** | Chargement LC, découpage par cycles de transit |
-| **E. Transit Fitter** | Ajustement **batman + ultranest** (+ ExoTETHyS / wotan selon chaîne), résultats et résidus |
-| **F. Transit Merger** | Fusion de mid-times (stub / évolution phase 3b) |
-| **G. TTV** | Analyse O–C / TTV |
-| **H. Visualizer** | Relecture résultats, périodogrammes / marqueurs |
+**Entrées** : dossier FITS. **Sorties** : `REDUCED_DATA/`, `PHOTOMETRY/`, rapports export.
 
-Sorties typiques sous `output/exoplanetpie/`. Mode d’emploi détaillé : `docs/EXOPLANETPIE_MODE_EMPLOI.md`.
+**Pièges** : chemins relatifs ; première frame mauvaise ; comparateurs variables ; filtre incohérent. Ne pas retirer `tkinter`.
+
+### 7.2 ExoPlanetPie natif (droite)
+
+Sous-onglets A→H : Satellite Data ; NASA/AAVSO ; Get Planet ; Prepare Data ; Transit Fitter ; Merger ; TTV ; Visualizer.
+
+### Workflow ExoPlanetPie
+
+**Prérequis** : paquets `lightkurve`, `batman`, `ultranest`, `ExoTETHyS`, `wotan` (selon profil) ; réseau MAST / catalogues.
+
+**Étapes typiques**
+
+1. **C. Get Planet** — récupérer paramètres (ExoClock / NASA), corriger si besoin.
+2. **A. Satellite Data** — chercher / télécharger LC TESS–Kepler–K2.
+3. (Alt.) **B. NASA / AAVSO** pour une LC locale ou autre source.
+4. **D. Prepare Data** — découper les cycles de transit.
+5. **E. Transit Fitter** — fit bayésien ; inspecter modèle / résidus.
+6. **F/G/H** — fusion mid-times, TTV, visualisation.
+
+**Entrées** : nom planète / LC CSV / produits MAST.  
+**Sorties** : `output/exoplanetpie/` (raw, préparées, fits, TTV…).
+
+**Enchaînement** : Get Planet → Satellite → Prepare → Fitter → TTV.
+
+**Pièges**
+
+- Nom planète ambigu (`TOI-216.01` vs espaces) → fallback NASA ou échec.
+- Métallicité hors grille ExoTETHyS → warnings / repli automatique.
+- Confondre parcours **FITS HOPS** et parcours **LC satellite** (deux chaînes distinctes).
 
 ---
 
 ## 8. Photométrie Astéroïdes
 
-**Clé** : `asteroid_photometry` — **module** : `gui_qt/asteroid_photometry/`.
+**Clé** : `asteroid_photometry` — sous-onglets Astrométrie | Photométrie | Publication.
 
-### 8.1 Astrométrie
+### Workflow détaillé
 
-- Dossier FITS, cible / code observatoire
-- Éphémérides / trajectoire
-- Position **T1** (clic image)
-- Astrométrie rapide (`core.fast_astrometry`), options **KBMOD** (WSL/GPU) via dialogue dédié
-- Tableau zero-aperture / exports ADES selon build
+**Prérequis** : images idéalement calibrées/WCS ; code observatoire MPC ; réseau pour éphémérides ; (option) WSL/GPU pour KBMOD ; packs de coefficients dans `.npoap/Coeftransformation/`.
 
-### 8.2 Photométrie
+**Étapes — Astrométrie**
 
-- Dossier d’observation synchronisé avec l’astrométrie
-- SET-UP + batch
-- Coefficients de transformation (packs `.npoap/Coeftransformation/`)
-- Photométrie → courbe de lumière
-- Espace analyse LC : détrendage (**Wōtan** si installé), Lomb-Scargle, modèles Fourier / cosinus, surimpression DAMIT
+1. Choisir le dossier FITS ; saisir ID astéroïde + code obs.
+2. Récupérer **éphémérides** / trajectoire.
+3. Placer **T1** (clic) ; lancer astrométrie rapide.
+4. (Option) KBMOD pour objets faibles / trails.
+5. Contrôler zero-aperture / table ; préparer ADES si besoin.
 
-### 8.3 Publication
+**Étapes — Photométrie**
 
-- Métadonnées rapport / commentaires **ALCDEF** / S-ALCDEF
-- Modèle de forme **DAMIT 3D** (viewer)
+1. Même dossier (synchro auto avec Astrométrie).
+2. SET-UP + batch d’ouvertures.
+3. Charger **coefficients de transformation** (priorité « Coefficient médian »).
+4. Produire la **courbe** ; détrendage (Wōtan biweight/median si dispo).
+5. Périodogramme Lomb-Scargle ; modèle Fourier ; option DAMIT en phase.
+
+**Étapes — Publication**
+
+1. Compléter métadonnées ALCDEF / S-ALCDEF.
+2. Joindre / visualiser modèle DAMIT 3D si disponible.
+3. Exporter les fichiers de soumission.
+
+**Entrées** : FITS, ID MPC, coeffs.  
+**Sorties** : positions, courbe LC, rapports ALCDEF, ADES.
+
+**Enchaînement** : Réduction → Astrométrie → Photométrie → Publication.
+
+**Pièges**
+
+- Éphéméride sur le **mauvais** objet : les RA/Dec suivent le modèle même si T1 visuel est juste — préférer ancres manuelles si doute.
+- Coeffs d’un autre filtre / autre paire caméra.
+- Ouvrir Publication sans courbe prête.
 
 ---
 
 ## 9. Occultation
 
-**Clé** : `occultations` — **module** : `gui_qt/occultations_tab.py` (+ `occultations_chords_panel.py`).
+**Clé** : `occultations` — Prédictions SORA | PyMovie | Analyse SORA.
 
-### Sous-onglets
+### Workflow détaillé
 
-1. **SORA — Prédictions** — paramètres de prédiction, site ( Accueil / config ), résultat tabulaire, carte d’occultation et options, exports (TXT, SharpCap `.scs`).
-2. **Photométrie PyMovie** — liens / environnement Conda pour **PyMovie** et **PyOTE** (IOTA).
-3. **Analyse SORA** — lightcurve, géométrie / temps, fenêtre de fit, résultats ; panneau cordes / modèle OBJ + `fit_shape` pour analyses multi-cordes.
+**Prérequis** : `sora-astro` ; site Accueil à jour ; (analyse) fichiers de flux / cordes ; PyMovie/PyOTE dans leur env si utilisés.
 
-L’onglet peut récupérer le contexte site depuis Observation de la Nuit.
+**Étapes — Prédictions**
+
+1. Paramétrer étoile + corps / date.
+2. Vérifier le **site**.
+3. Lancer la prédiction SORA ; lire la table.
+4. Afficher la **carte** ; ajuster options.
+5. Exporter TXT et/ou séquence **SharpCap** `.scs`.
+
+**Étapes — PyMovie** : suivre les liens / env Conda documentés ; réduire la vidéo d’occultation hors ou via outils IOTA.
+
+**Étapes — Analyse** : charger lightcurve ; régler géométrie/temps et fenêtre de fit ; multi-cordes / OBJ + `fit_shape` si disponible ; lire résultats.
+
+**Entrées** : cibles occultation, site, LC/cordes.  
+**Sorties** : table prédiction, carte, `.scs`, résultats fit.
+
+**Enchaînement** : Observation de la Nuit (contexte) → Prédictions → (nuit) → PyMovie → Analyse.
+
+**Pièges** : site non sauvé ; carte sans `cartopy` ; API ETD absente n’empêche pas SORA local.
 
 ---
 
 ## 10. Photométrie Transitoires
 
-**Clé** : `transient_photometry` — **module** : `gui_qt/transient_photometry/`.
+**Clé** : `transient_photometry` — STDPipe+SN Ia | TNS | Astro-COLIBRI.
 
-### Sous-onglets
+### Workflow STDPipe + SN Ia
 
-1. **STDPipe + SN Ia**
-   - Image science / référence
-   - Soustraction d’images
-   - Détection de transitoires
-   - Photométrie calibrée
-   - Bloc **SN Ia** (**sncosmo** SALT2/SALT3, extinction MW)
-2. **TNS** — configuration User-Agent API, recherche d’objets TNS.
-3. **Astro-COLIBRI** — configuration, recherche par dates, résultats / détails.
+**Prérequis** : image science (+ référence ou téléchargement Pan-STARRS/SDSS/DES) ; `stdpipe` ; pour SN Ia : `sncosmo`.
+
+**Étapes**
+
+1. Charger **science** ; obtenir **référence**.
+2. **Soustraction** ; inspecter avant/après.
+3. **Détection** de candidats.
+4. **Photométrie** calibrée.
+5. Bloc **SN Ia** : colonnes CSV, modèle SALT, redshift, extinction MW.
+
+**Entrées** : FITS science/réf ou CSV photométrique.  
+**Sorties** : candidats, courbes, fits SN.
+
+### Workflow TNS / COLIBRI
+
+1. Configurer User-Agent TNS (obligatoire côté TNS).
+2. Rechercher par nom / coordonnées / dates.
+3. Ouvrir les fiches détail.
+
+**Pièges** : User-Agent TNS invalide → refus API ; soustraction sans WCS aligné → artefacts ; filtres Gaia sncosmo mal mappés au premier run (téléchargements SALT).
 
 ---
 
 ## 11. Étoiles
 
-Onglet parent **Étoiles** regroupant jusqu’à trois sous-onglets selon `tabs_enabled.json`.
+Onglet parent avec jusqu’à 3 sous-onglets.
 
-### 11.1 Étoiles Binaires
+### 11.1 Étoiles Binaires (PHOEBE)
 
-**Clé** : `binary_stars` — `gui_qt/stars/binary_stars_tab.py`.
+**Prérequis** : `phoebe` installé (compilations MSVC possibles).
 
-1. Statut / dépendances (**PHOEBE2**)
-2. Charger des données
-3. Périodogramme
-4. Bundle PHOEBE + calcul
-5. Sauvegarder / Charger
+**Étapes** : vérifier statut → charger LC → périodogramme → bundle PHOEBE + calcul → sauver/charger modèle.
+
+**Pièges** : import PHOEBE échoue si Build Tools absents ; sur-paramétrer le bundle sans bonnes priors.
 
 ### 11.2 Easy Lucky Imaging
 
-**Clé** : `easy_lucky_imaging` — `gui_qt/stars/easy_lucky_imaging_tab.py`.
+**Sous-sous-onglets** : Lucky Imaging | Mesure | Binaires Laurent.
 
-Sous-sous-onglets :
+**Étapes Lucky** : BestOf (FWHM/SNR) → liste de travail → stacking ELI.  
+**Mesure** : mesurer séparation sur stack.  
+**Laurent** : critère Gaia DR3 ; export NINA éventuel.
 
-- **Lucky Imaging** — BestOf, liste de travail, stacking ELI (esprit REDUC)
-- **Mesure** — séparation de couples
-- **Binaires Laurent** — critère de séparation linéaire Gaia DR3 ; export éventuel vers NINA
+**Pièges** : séries non centrées ; pixel scale faux (Accueil) → séparation angulaire fausse.
 
 ### 11.3 Étoiles Variables
 
-**Clé** : `variable_stars` — `gui_qt/stars/variable_stars_tab.py`.
+**Prérequis** : FITS **astrométriés** ; réseau VizieR ; `photutils`.
 
-1. Répertoire FITS (série astrométriée)
-2. **VSX** dans le FOV (VizieR)
-3. Photométrie (T1 + comparateurs Gaia), courbes, export **AAVSO Extended File Format**
+**Étapes**
+
+1. Choisir le répertoire FITS.
+2. Requête **VSX** sur le FOV.
+3. Sélectionner T1 + comparateurs Gaia ; photométrie d’ouvertures.
+4. Courbes temps/phase ; export **AAVSO Extended**.
+
+**Pièges** : images sans WCS ; comparateurs variables ; filtre AAVSO non renseigné.
 
 ---
 
 ## 12. Analyse d’amas
 
-**Clé** : `cluster_analysis` — `gui_qt/cluster_analysis_tab.py`.
+**Clé** : `cluster_analysis`.
 
-- **Données et paramètres** — catalogue / sélection pour diagramme couleur-magnitude
-- **Amas de référence** — distance connue pour ancrage
-- **Résultats** — estimation distance / âge (Gaia)
+### Workflow
+
+**Prérequis** : catalogue membres (souvent via Catalogues / Gaia).
+
+**Étapes** : charger données → régler paramètres CMD → choisir amas de **référence** (distance connue) → lire distance / âge estimés.
+
+**Entrées** : table sources (couleurs, mag). **Sorties** : estimations + graphiques.
+
+**Pièges** : contamination champ ; bande photométrique incohérente avec la référence.
 
 ---
 
 ## 13. Spectroscopie
 
-**Clé** : `spectroscopy` — `gui_qt/spectroscopy_tab.py`.
+**Clé** : `spectroscopy` — StarExtractor | Analyse spectres.
 
-### Sous-onglets
+### Workflow
 
-1. **StarExtractor** — extraction / préparation (panneau `star_extractor_panel`)
-2. **Analyse spectres**
-   - Statut
-   - Charger un spectre
-   - Analyse (outils **specutils** / chaînes Prospector selon installation)
-   - Informations
-   - Export
-   - Visualisation du spectre
+**Prérequis** : spectre 1D/2D selon outil ; StarExtractor opérationnel ; (avancé) Prospector/FSPS via install dédiée / WSL.
+
+**Étapes StarExtractor** : préparer / extraire le spectre depuis l’image.  
+**Analyse** : charger → lancer analyses disponibles → consulter infos → exporter → visualiser.
+
+**Entrées** : FITS/spectrum files. **Sorties** : spectres traités, exports, figures.
+
+**Pièges** : Prospector « PyPI » ≠ version astronomique GitHub ; FSPS sans gfortran → mode stub.
 
 ---
 
 ## 14. Catalogues
 
-**Clé** : `catalogues` — `gui_qt/catalogues_tab.py`.
+**Clé** : `catalogues` — Vizier | Gaia DR3 | MAST | Édition FITS | TESS.
 
-### Sous-onglets
+### Workflows
 
-| Sous-onglet | Usage |
-|-------------|--------|
-| **Vizier** | Extraction circulaire de catalogues CDS |
-| **Gaia DR3** | Extraction archive ESA / paramètres |
-| **MAST** | Accès archives MAST |
-| **Édition FITS** | Nettoyage / fusion de FITS (TIME trié, etc.) |
-| **TESS** | Priors catalogues, normalisation LcTools → `.txt`, outils TESS EBS / exoplanètes selon panneaux |
+- **Vizier / Gaia** : définir centre + rayon → extraire → sauver table pour amas / variables / binaires.
+- **MAST** : paramètres mission → requête → téléchargements.
+- **Édition FITS** : nettoyer / fusionner (TIME trié, colonnes homogènes).
+- **TESS** : priors, normalisation LcTools → `.txt`, catalogues TESS EBS / exoplanètes.
+
+**Enchaînement** : Catalogues → Analyse d’amas / Étoiles / ExoPlanetPie.
+
+**Pièges** : rayon trop grand (timeout) ; fusion FITS de schémas incompatibles ; quotas MAST.
 
 ---
 
 ## 15. Parcours recommandés
 
-1. **Accueil** — renseigner observatoire, matériel, clé Astrometry.net.
-2. **Réduction de Données → CCDProc** — calibrer et résoudre le champ.
-3. Selon la science :
-   - Exoplanètes FITS → **Photométrie Exoplanètes** (HOPS) ; courbes satellitaires → ExoPlanetPie.
-   - Astéroïdes → **Photométrie Astéroïdes**.
-   - Transitoires → **Photométrie Transitoires**.
-   - Variables / binaires → **Étoiles**.
-4. **Observation de la Nuit** + **Contrôle NINA** pour la conduite d’acquisition.
-5. **Occultation** pour les prédictions / analyses SORA.
+| Objectif | Enchaînement |
+|---------|--------------|
+| Nuit exoplanète sol | Accueil → Observation → (NINA) → Réduction → HOPS → export bases |
+| LC TESS/Kepler | Exoplanètes → Get Planet → Satellite → Prepare → Fitter |
+| Astéroïde | Réduction → Astrométrie → Photométrie → Publication |
+| Variable | Réduction (WCS) → Étoiles Variables → export AAVSO |
+| Occultation | Accueil site → Occultation prédiction → SharpCap → Analyse |
+| Transitoire | STDPipe (science/réf) → détection → (SN Ia / TNS) |
 
-Profil utilisateur local : dossier `~/.npoap` (sous Windows : `C:\Users\<compte>\.npoap`) pour caches et coefficients.
+Toujours commencer par un **Accueil** cohérent (site, gain, API).
 
 ---
 
@@ -339,13 +467,12 @@ Profil utilisateur local : dossier `~/.npoap` (sous Windows : `C:\Users\<compte>
 
 | Fichier | Rôle |
 |---------|------|
-| `doc/NPOAP-MANUEL.pdf` | Ce manuel (PDF) |
-| `doc/HOPS-MANUEL.pdf` | HOPS modifié + manuel officiel 3.3 FR |
-| `README.md` / `README_INSTALLATION.md` | Installation et démarrage |
-| `docs/MANUEL_UTILISATEUR.md` | Manuel utilisateur exhaustif |
-| `docs/MANUEL_INSTALLATION.md` | Installation détaillée |
-| `docs/EXOPLANETPIE_MODE_EMPLOI.md` | Workflow ExoPlanetPie |
-| `docs/ACKNOWLEDGEMENTS.md` | Crédits et citations |
-| `tabs_enabled.json` | Activation des onglets |
+| `doc/NPOAP-MANUEL.pdf` | Ce manuel |
+| `doc/HOPS-MANUEL.pdf` | HOPS modifié + officiel 3.3 FR |
+| `README.md` / `README_INSTALLATION.md` | Install / lancement |
+| `docs/MANUEL_UTILISATEUR.md` | Détail exhaustif |
+| `docs/EXOPLANETPIE_MODE_EMPLOI.md` | ExoPlanetPie |
+| `docs/ACKNOWLEDGEMENTS.md` | Crédits |
+| `tabs_enabled.json` | Onglets actifs |
 
-Licence NPOAP : Apache 2.0. Outils tiers : licences propres (voir remerciements).
+Licence NPOAP : Apache 2.0. Tiers : licences propres.
