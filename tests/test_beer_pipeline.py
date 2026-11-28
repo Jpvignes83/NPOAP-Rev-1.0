@@ -5,9 +5,13 @@ from __future__ import annotations
 
 import numpy as np
 
+from types import SimpleNamespace
+
 from core.beer_pipeline import (
     HAT_P_7_BEER_PRESET,
+    beer_fields_from_planet_params,
     beer_model,
+    beer_target_name_candidates,
     eclipse_mask,
     ephemeris_from_preset,
     mp_from_beaming_ppm,
@@ -76,3 +80,51 @@ def test_fit_synthetic_recovers_order_of_magnitude():
     assert res.prob_r > 0.5
     assert np.isfinite(res.ag_eff)
     assert "consistent" in res.mp_test
+
+
+def test_beer_target_name_candidates_star_to_planet():
+    cands = beer_target_name_candidates("HAT-P-7")
+    assert "HAT-P-7" in cands
+    assert "HAT-P-7 b" in cands
+
+
+def test_beer_target_name_candidates_keeps_planet_letter():
+    cands = beer_target_name_candidates("WASP-12 b")
+    assert cands[0] == "WASP-12 b"
+    assert "WASP-12 b b" not in cands
+
+
+def test_beer_target_name_candidates_kepler_spaced():
+    cands = beer_target_name_candidates("KEPLER 76 b")
+    assert "Kepler-76 b" in cands
+    assert "Kepler-76b" in cands
+
+
+def test_ascii_planet_slug_for_results_filename():
+    from gui_qt.beer_tab import _ascii_planet_slug
+
+    assert _ascii_planet_slug("Kepler-76 b") == "Kepler-76_b"
+    assert _ascii_planet_slug("HAT-P-7 b").endswith("b")
+    assert "-results.txt" not in _ascii_planet_slug("x")
+    assert _ascii_planet_slug("") == "beer"
+
+
+def test_beer_fields_from_planet_params_half_phase():
+    pl = SimpleNamespace(
+        period_d=2.0,
+        t0_bjd=2455000.0,
+        sma_over_rs=8.0,
+        rp_over_rs=0.1,
+        inclination_deg=88.0,
+        mstar_msun=1.1,
+        rstar_rsun=1.2,
+        teff=6000.0,
+        duration_d=0.16,  # → half phase = 0.04
+    )
+    fields = beer_fields_from_planet_params(pl, mp_mjup=1.5, k_rv_ms=100.0)
+    assert fields["period_d"] == 2.0
+    assert fields["a_over_rs"] == 8.0
+    assert fields["rstar_rsun"] == 1.2
+    assert abs(fields["transit_half_phase"] - 0.04) < 1e-9
+    assert fields["mp_rv_mjup"] == 1.5
+    assert fields["k_rv_ms"] == 100.0

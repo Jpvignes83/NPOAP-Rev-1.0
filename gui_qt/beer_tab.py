@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import logging
+import re
+import unicodedata
 from pathlib import Path
 from typing import Any, Optional
 
@@ -29,11 +31,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import config
 from core.beer_pipeline import (
     HAT_P_7_BEER_PRESET,
     BeerEphemeris,
     BeerFitResult,
     download_lightkurve_lc,
+    fetch_beer_catalog_params,
     read_lc_csv,
     run_beer_analysis,
 )
@@ -64,6 +68,20 @@ def _pct(p: float) -> str:
     return f"{100.0 * float(np.clip(p, 0.0, 1.0)):.0f} %"
 
 
+def _ascii_planet_slug(name: str) -> str:
+    """Nom planète → slug ASCII pour `{slug}-results.txt` (ex. Kepler-76 b → Kepler-76_b)."""
+    raw = " ".join(str(name or "").strip().split())
+    if not raw:
+        return "beer"
+    # Décompose accents puis ne garde que ASCII
+    norm = unicodedata.normalize("NFKD", raw)
+    ascii_s = norm.encode("ascii", "ignore").decode("ascii")
+    ascii_s = ascii_s.replace(" ", "_")
+    ascii_s = re.sub(r"[^\w.\-]+", "_", ascii_s, flags=re.UNICODE)
+    ascii_s = re.sub(r"_+", "_", ascii_s).strip("._-")
+    return ascii_s or "beer"
+
+
 class BeerTab(QWidget):
     """Panneau BEER (Ciel profond)."""
 
@@ -73,6 +91,8 @@ class BeerTab(QWidget):
         self._result: BeerFitResult | None = None
         self._thread = None
         self._worker = None
+        self._pending_lk_status: str = ""
+        self._catalog_planet_name: str = ""
         self._build_ui()
         self._apply_hatp7_preset()
 
@@ -141,12 +161,40 @@ class BeerTab(QWidget):
             self.spins[key] = w
             return w
 
-        eform.addRow("P [j]", spin("period_d", 0.1, 100.0, 0.0001, 7))
-        eform.addRow("T0 [BJD]", spin("t0_bjd", 2_400_000.0, 2_500_000.0, 0.0001, 5))
+        cat_row = QHBoxLayout()
+        self.catalog_combo = QComboBox()
+        self.catalog_combo.addItem("Auto (ExoClock → NASA → exoplanet.eu)", "auto")
+        self.catalog_combo.addItem("ExoClock", "exoclock")
+        self.catalog_combo.addItem("NASA Archive", "nasa")
+        self.catalog_combo.addItem("exoplanet.eu", "eu")
+        self.catalog_combo.setToolTip(
+            "Source des éphémérides (ExoPlanetPie / ExTTV + TAP exoplanet.eu)."
+        )
+        btn_cat = QPushButton("Acquérir paramètres")
+        btn_cat.setToolTip(
+            "Interroge ExoClock / NASA / exoplanet.eu à partir du nom de cible MAST "
+            "et remplit P, T0, a/R★, i, Rp/R★, M★, R★, Mp/K si disponibles."
+        )
+        btn_cat.clicked.connect(self._fetch_catalog_params)
+        cat_row.addWidget(self.catalog_combo, 1)
+        cat_row.addWidget(btn_cat)
+        eform.addRow("Catalogue", cat_row)
+
+        self.chk_auto_eph = QCheckBox("Auto-remplir à la requête MAST / lightkurve")
+        self.chk_auto_eph.setChecked(True)
+        self.chk_auto_eph.setToolTip(
+            "Après téléchargement lightkurve, acquiert automatiquement les paramètres "
+            "catalogue pour la cible saisie."
+        )
+        eform.addRow(self.chk_auto_eph)
+
+        eform.addRow("Porb [j]", spin("period_d", 0.1, 100.0, 0.0001, 7))
+        eform.addRow("Tc / T0 [BJD]", spin("t0_bjd", 2_400_000.0, 2_500_000.0, 0.0001, 5))
         eform.addRow("a/R★", spin("a_over_rs", 1.0, 50.0, 0.01, 3))
         eform.addRow("Rp/R★", spin("rp_over_rs", 0.001, 0.5, 0.001, 4))
         eform.addRow("i [°]", spin("inclination_deg", 50.0, 90.0, 0.1, 2))
         eform.addRow("M★ [M☉]", spin("mstar_msun", 0.1, 3.0, 0.01, 3))
+        eform.addRow("R★ [R☉]", spin("rstar_rsun", 0.1, 5.0, 0.01, 3))
         eform.addRow("Teff [K]", spin("teff_k", 3000.0, 10000.0, 10.0, 0))
         eform.addRow("K RV [m/s]", spin("k_rv_ms", 0.0, 2000.0, 1.0, 1))
         eform.addRow("Mp RV [MJup]", spin("mp_rv_mjup", 0.0, 30.0, 0.01, 3))
@@ -156,6 +204,10 @@ class BeerTab(QWidget):
             "Demi-largeur occultation (φ)",
             spin("occultation_half_phase", 0.005, 0.15, 0.005, 3),
         )
+        self.eph_source_label = QLabel("Source catalogue : —")
+        self.eph_source_label.setStyleSheet(muted_label_qss())
+        self.eph_source_label.setWordWrap(True)
+        eform.addRow(self.eph_source_label)
         left.addWidget(g_eph)
 
         # --- Options fit ---
@@ -179,12 +231,22 @@ class BeerTab(QWidget):
         self.out_text.setReadOnly(True)
         self.out_text.setMinimumHeight(220)
         ov.addWidget(self.out_text)
+        btn_row = QHBoxLayout()
+        self.btn_save_results = QPushButton("Sauvegarder résultats…")
+        self.btn_save_results.setToolTip(
+            "Crée output/Beer/{nom_planet}/ et y écrit {nom_planet}-results.txt "
+            "(texte des résultats BEER)."
+        )
+        self.btn_save_results.clicked.connect(self._save_results)
         self.btn_reset = QPushButton("Reset")
         self.btn_reset.setToolTip(
             "Effacer les résultats et les graphiques pour relancer avec d’autres paramètres."
         )
         self.btn_reset.clicked.connect(self._reset_results)
-        ov.addWidget(self.btn_reset)
+        btn_row.addWidget(self.btn_save_results)
+        btn_row.addWidget(self.btn_reset)
+        btn_row.addStretch(1)
+        ov.addLayout(btn_row)
         left.addWidget(g_out)
         left.addStretch(1)
 
@@ -228,6 +290,30 @@ class BeerTab(QWidget):
         else:
             self.status.setText("Reset — chargez une LC, puis lancez l’analyse.")
 
+    def _planet_name_for_file(self) -> str:
+        name = (self._catalog_planet_name or self.target_edit.text() or "").strip()
+        return name or "beer"
+
+    def _save_results(self) -> None:
+        text = self.out_text.toPlainText().strip()
+        if not text:
+            QMessageBox.information(
+                self,
+                "Sauvegarde",
+                "Aucun résultat à sauvegarder — lancez d’abord l’analyse BEER.",
+            )
+            return
+        slug = _ascii_planet_slug(self._planet_name_for_file())
+        out_dir = Path(config.OUTPUT_DIR) / "Beer" / slug
+        path = out_dir / f"{slug}-results.txt"
+        try:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            path.write_text(text + "\n", encoding="utf-8")
+        except OSError as exc:
+            QMessageBox.warning(self, "Sauvegarde", str(exc))
+            return
+        self.status.setText(f"Résultats sauvegardés : {path}")
+
     def _apply_hatp7_preset(self) -> None:
         p = HAT_P_7_BEER_PRESET
         mapping = {
@@ -237,6 +323,7 @@ class BeerTab(QWidget):
             "rp_over_rs": p["rp_over_rs"],
             "inclination_deg": p["inclination_deg"],
             "mstar_msun": p["mstar_msun"],
+            "rstar_rsun": p["rstar_rsun"],
             "teff_k": p["teff_k"],
             "k_rv_ms": p["k_rv_ms"],
             "mp_rv_mjup": p["mp_rv_mjup"],
@@ -248,7 +335,80 @@ class BeerTab(QWidget):
             if k in self.spins:
                 self.spins[k].setValue(float(v))
         self.target_edit.setText("HAT-P-7")
+        self._catalog_planet_name = "HAT-P-7 b"
+        self.eph_source_label.setText("Source catalogue : préset HAT-P-7 b (littérature).")
         self.status.setText("Préset HAT-P-7 b chargé.")
+
+    def _apply_catalog_fields(
+        self,
+        payload: dict[str, Any],
+        *,
+        status_prefix: str = "",
+    ) -> None:
+        fields = payload.get("fields") or {}
+        filled = 0
+        for key, val in fields.items():
+            if key not in self.spins:
+                continue
+            try:
+                v = float(val)
+            except (TypeError, ValueError):
+                continue
+            if not np.isfinite(v):
+                continue
+            w = self.spins[key]
+            w.setValue(min(max(v, w.minimum()), w.maximum()))
+            filled += 1
+        name = str(payload.get("name") or "").strip()
+        if name:
+            self._catalog_planet_name = name
+        source = str(payload.get("source") or "").strip() or "—"
+        self.eph_source_label.setText(
+            f"Source catalogue : {source}"
+            + (f" — {name}" if name else "")
+            + f" ({filled} champ(s))."
+        )
+        msgs = payload.get("messages") or []
+        detail = msgs[0] if msgs else ""
+        base = status_prefix or "Paramètres catalogue appliqués"
+        self.status.setText(f"{base} — {name or 'cible'} ({source}). {detail}".strip())
+
+    def _catalog_prefer(self) -> str:
+        data = self.catalog_combo.currentData()
+        return str(data or "auto")
+
+    def _fetch_catalog_params(self) -> None:
+        target = self.target_edit.text().strip()
+        if not target:
+            QMessageBox.information(
+                self,
+                "Catalogue",
+                "Indiquez une cible MAST / un nom de planète (ex. HAT-P-7 ou HAT-P-7 b).",
+            )
+            return
+        prefer = self._catalog_prefer()
+        self.btn_run.setEnabled(False)
+        self.status.setText(f"Acquisition paramètres catalogue ({prefer}) pour « {target} »…")
+
+        def work() -> dict[str, Any]:
+            return fetch_beer_catalog_params(target, prefer=prefer)
+
+        self._thread, self._worker = run_in_thread(
+            work,
+            on_finished=self._on_catalog_done,
+            on_error=self._on_catalog_error,
+            parent=self,
+        )
+
+    def _on_catalog_done(self, payload: dict[str, Any]) -> None:
+        self.btn_run.setEnabled(True)
+        self._apply_catalog_fields(payload)
+
+    def _on_catalog_error(self, msg: str) -> None:
+        self.btn_run.setEnabled(True)
+        self.status.setText("Échec acquisition catalogue.")
+        self.eph_source_label.setText("Source catalogue : échec.")
+        QMessageBox.warning(self, "Catalogue éphémérides", msg)
 
     def _eph_from_ui(self) -> BeerEphemeris:
         s = self.spins
@@ -261,6 +421,7 @@ class BeerTab(QWidget):
             rp_over_rs=float(s["rp_over_rs"].value()),
             inclination_deg=float(s["inclination_deg"].value()),
             mstar_msun=float(s["mstar_msun"].value()),
+            rstar_rsun=float(s["rstar_rsun"].value()),
             teff_k=float(s["teff_k"].value()),
             transit_half_phase=float(s["transit_half_phase"].value()),
             occultation_half_phase=float(s["occultation_half_phase"].value()),
@@ -293,11 +454,27 @@ class BeerTab(QWidget):
             QMessageBox.information(self, "lightkurve", "Indiquez une cible (ex. HAT-P-7).")
             return
         mission = self.mission_combo.currentText()
+        auto_eph = self.chk_auto_eph.isChecked()
+        prefer = self._catalog_prefer()
         self.btn_run.setEnabled(False)
         self.status.setText(f"Téléchargement lightkurve {mission} / {target}…")
 
-        def work() -> dict[str, np.ndarray]:
-            return download_lightkurve_lc(target, mission=mission)
+        def work() -> dict[str, Any]:
+            lc = download_lightkurve_lc(target, mission=mission)
+            catalog: dict[str, Any] | None = None
+            catalog_error: str | None = None
+            if auto_eph:
+                try:
+                    catalog = fetch_beer_catalog_params(target, prefer=prefer)
+                except Exception as exc:  # noqa: BLE001
+                    catalog_error = str(exc)
+                    logger.warning("Auto-éphémérides catalogue : %s", exc)
+            return {
+                "lc": lc,
+                "catalog": catalog,
+                "catalog_error": catalog_error,
+                "mission": mission,
+            }
 
         self._thread, self._worker = run_in_thread(
             work,
@@ -306,11 +483,30 @@ class BeerTab(QWidget):
             parent=self,
         )
 
-    def _on_lk_done(self, lc: dict[str, np.ndarray]) -> None:
+    def _on_lk_done(self, payload: dict[str, Any]) -> None:
         self.btn_run.setEnabled(True)
+        lc = payload.get("lc") if isinstance(payload, dict) else payload
+        if not isinstance(lc, dict) or "time" not in lc:
+            self.status.setText("LC lightkurve invalide.")
+            return
         self._lc = lc
-        self.path_edit.setText(f"(lightkurve {self.mission_combo.currentText()})")
-        self.status.setText(f"LC lightkurve : {len(lc['time'])} points.")
+        mission = ""
+        if isinstance(payload, dict):
+            mission = str(payload.get("mission") or self.mission_combo.currentText())
+        else:
+            mission = self.mission_combo.currentText()
+        self.path_edit.setText(f"(lightkurve {mission})")
+        n = len(lc["time"])
+        prefix = f"LC lightkurve : {n} points"
+        catalog = payload.get("catalog") if isinstance(payload, dict) else None
+        catalog_error = payload.get("catalog_error") if isinstance(payload, dict) else None
+        if catalog:
+            self._apply_catalog_fields(catalog, status_prefix=prefix + " · paramètres auto")
+        elif catalog_error:
+            self.eph_source_label.setText("Source catalogue : échec (LC OK).")
+            self.status.setText(f"{prefix}. Catalogue : {catalog_error}")
+        else:
+            self.status.setText(f"{prefix}.")
 
     # ------------------------------------------------------------------ fit
     def _run_fit(self) -> None:

@@ -323,9 +323,9 @@ Fit Fourier **Beaming + Ellipsoïdal + Réflexion** hors transit/occultation (Fa
 
 ### Workflow
 
-1. Charger une LC CSV (`time, flux[, flux_err]`), télécharger Kepler/TESS via **lightkurve**, ou utiliser la **démo synthétique**.
-2. Renseigner P, T0, a/R★, Rp/R★, i, M★, Teff ; optionnel K RV / Mp RV (préset HAT-P-7 b fourni).
-3. Garder le **detrend doux** avec masque transit + occultation (auto / wotan / poly).
+1. Charger une LC CSV (`time, flux[, flux_err]`) ou télécharger Kepler/TESS via **lightkurve** (cible MAST).
+2. **Éphémérides** : bouton **Acquérir paramètres** (ExoClock / NASA Archive / **exoplanet.eu**, code ExoPlanetPie) ou laisser **Auto-remplir à la requête MAST** coché — remplit Porb, Tc/T0, a/R★, Rp/R★, i, M★, R★, Mp/K si dispo (variantes de noms type ``KEPLER 76 b`` → ``Kepler-76 b``).
+3. Ajuster si besoin ; garder le **detrend doux** avec masque transit + occultation (auto / wotan / poly).
 4. **Lancer l’analyse BEER**.
 
 ### Livrables UI
@@ -334,6 +334,7 @@ Fit Fourier **Beaming + Ellipsoïdal + Réflexion** hors transit/occultation (Fa
 - **Ag** effectif bande ≈ A_r / (Rp/a)² ; **Tb** jour/nuit (approx. corps noir)
 - **Test Mp** : masse depuis beaming vs ellipsoïdal vs RV
 - Graphiques phase OOT + composantes
+- **Sauvegarder résultats…** → ``output/Beer/{nom_planet}/{nom_planet}-results.txt`` (ASCII)
 
 **Pièges** : detrend trop agressif (sous-estime A_e/A_r) ; beaming ~ppm souvent marginal sur TESS seul ; Ag/Tb dépendent du modèle — toujours noter les hypothèses.
 

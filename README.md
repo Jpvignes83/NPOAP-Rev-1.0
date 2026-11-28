@@ -23,7 +23,7 @@ Après installation, utiliser le script **`LANCER_NPOAP_QT_ASTROENV.bat`** ou ex
 
 ### Onglet Analyse LC
 
-Courbe de phase **BEER** (Beaming / Ellipsoïdal / Réflexion) : libellé UI **Analyse LC**, clé `beer` dans `tabs_enabled.json`, panneau `gui_qt/beer_tab.py`, pipeline `core/beer_pipeline.py`. Entrée CSV ou lightkurve ; sorties Ag, Tb, A_b/A_e/A_r, test Mp et probabilités de détection. Voir `docs/MANUEL_NPOAP.md` §7bis.
+Courbe de phase **BEER** (Beaming / Ellipsoïdal / Réflexion) : libellé UI **Analyse LC**, clé `beer` dans `tabs_enabled.json`, panneau `gui_qt/beer_tab.py`, pipeline `core/beer_pipeline.py`. Entrée CSV ou lightkurve ; acquisition auto des éphémérides (ExoClock / NASA / exoplanet.eu) à la requête MAST ; sorties Ag, Tb, A_b/A_e/A_r, test Mp et probabilités de détection. Voir `docs/MANUEL_NPOAP.md` §7bis.
 
 ## Licence et crédits
 
