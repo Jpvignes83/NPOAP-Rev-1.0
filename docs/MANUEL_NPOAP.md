@@ -50,7 +50,7 @@ Dans un projet d’images, NPOAP crée souvent `science/`, `output/`, `output/ca
 | `nina_control` | Contrôle NINA |
 | `data_reduction` | Réduction de Données |
 | `photometry_exoplanets` / `data_analysis` | Photométrie Exoplanètes |
-| `beer` | BEER (courbe de phase) |
+| `beer` | Analyse LC (BEER / courbe de phase) |
 | `asteroid_photometry` | Photométrie Astéroïdes |
 | `occultations` | Occultation |
 | `transient_photometry` | Photométrie Transitoires |
@@ -315,9 +315,9 @@ Sous-onglets A→H : Satellite Data ; NASA/AAVSO ; Get Planet ; Prepare Data ; T
 
 ---
 
-## 7bis. BEER — courbe de phase
+## 7bis. Analyse LC (BEER — courbe de phase)
 
-**Clé** : `beer` — `gui_qt/beer_tab.py` + pipeline `core/beer_pipeline.py`.
+**Onglet UI** : **Analyse LC**. **Clé** : `beer` — `gui_qt/beer_tab.py` + pipeline `core/beer_pipeline.py`.
 
 Fit Fourier **Beaming + Ellipsoïdal + Réflexion** hors transit/occultation (Faigler & Mazeh ; continuum Loeb & Gaudi / Pfahl / Welsh).
 
