@@ -15,7 +15,7 @@ Manuel HOPS : [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf). Référence longu
 5. [Contrôle NINA](#5-contrôle-nina)
 6. [Réduction de Données](#6-réduction-de-données)
 7. [Photométrie Exoplanètes](#7-photométrie-exoplanètes)
-7bis. [BEER — courbe de phase](#7bis-beer--courbe-de-phase)
+7bis. [Analyse LC (BEER)](#7bis-analyse-lc-beer--courbe-de-phase)
 8. [Photométrie Astéroïdes](#8-photométrie-astéroïdes)
 9. [Occultation](#9-occultation)
 10. [Photométrie Transitoires](#10-photométrie-transitoires)
