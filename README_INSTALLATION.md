@@ -110,6 +110,5 @@ Si `protect_files.bat` / `unprotect_files.bat` sont présents : lecture seule su
 
 - **`docs/MANUEL_INSTALLATION.md`** — installation détaillée
 - **`docs/MANUEL_UTILISATEUR.md`** — utilisation
-- **`docs/EXOPLANETPIE_MODE_EMPLOI.md`** — contenu des archives autonomes (runtime, exclusion `construire_*`)
 - **`docs/WSL_VERY_LITE.md`** — profil Linux very_Lite
 - Logs dans `logs/`
