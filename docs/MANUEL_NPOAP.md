@@ -204,7 +204,7 @@ Fichiers & Calibration ; Astrométrie ; Post-traitement ; Qualité ; Visualisati
 **Module** : `gui_qt/source_detection_tab.py` — pipeline `core/spde_pipeline.py` + `core/lca_analysis.py`.  
 Référence : *Dai et al. (2023)*, RAA 23:055011 (*Synchronous Photometry Data Extraction*).
 
-#### À quoi ça sert
+### À quoi ça sert
 
 **SPDE** extrait **automatiquement** des courbes de lumière pour **toutes les étoiles détectées** dans une **série temporelle** d’images (plein champ), sans choisir manuellement T1 / comparateurs comme dans HOPS ou les onglets photométrie ciblée. Enchaînement interne typique :
 
@@ -218,7 +218,7 @@ Référence : *Dai et al. (2023)*, RAA 23:055011 (*Synchronous Photometry Data E
 
 Ce n’est **pas** un substitut à HOPS (transits exoplanètes guidés) ni à STDPipe (transitoires par soustraction d’images) : c’est une chaîne **multi-étoiles / multi-époques** orientée survey de champ.
 
-#### Quand l’utiliser
+### Quand l’utiliser
 
 - Série FITS d’un **même champ** (même pointage, idéalement calibrée) pour produire un lot de courbes d’un coup.
 - Recherche exploratoire d’**étoiles variables** ou d’objets variables candidats dans le FOV (avec LCA).
@@ -226,7 +226,7 @@ Ce n’est **pas** un substitut à HOPS (transits exoplanètes guidés) ni à ST
 
 **Moins adapté si** : une seule image ; cible unique déjà connue (préférer HOPS / photométrie astéroïdes / variables VSX) ; besoin d’une soustraction science−référence (→ Transitoires / STDPipe).
 
-#### Workflow
+### Workflow SPDE / LCA
 
 **Prérequis** : `photutils` (et `ccdproc` pour la calib intégrée) ; dossier de FITS d’une série temporelle ; idéalement images déjà calibrées via CCDProc.
 
