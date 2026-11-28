@@ -163,7 +163,7 @@ class _Phase3bStub(QWidget):
 
 
 class ExTTVWorkflowTab(QWidget):
-    """Panneau droit : workflow ExTTV natif A–H."""
+    """Panneau droit : ExTTV — exploration des TTV (sous-onglets A–H)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -180,7 +180,7 @@ class ExTTVWorkflowTab(QWidget):
         root.setContentsMargins(4, 4, 4, 4)
 
         help_bar = QHBoxLayout()
-        caption = QLabel("Workflow ExTTV natif — batman + ultranest + ExoTETHyS")
+        caption = QLabel("ExTTV — exploration des TTV (batman · UltraNest · ExoTETHyS)")
         caption.setStyleSheet(muted_label_qss() + "font-style: italic;")
         help_bar.addWidget(caption, stretch=1)
         btn_man = QPushButton("Manuel §4.8…")
@@ -968,7 +968,7 @@ class PhotometryExoplanetsTab(QWidget):
         right_l = QVBoxLayout(right)
         right_l.setContentsMargins(2, 2, 2, 2)
         workflow_box = QGroupBox(
-            "Workflow ExTTV natif (batman · ultranest · ExoTETHyS)"
+            "ExTTV — exploration des TTV (batman · UltraNest · ExoTETHyS)"
         )
         wf_l = QVBoxLayout(workflow_box)
         try:

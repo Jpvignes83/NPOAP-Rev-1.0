@@ -151,12 +151,12 @@ def open_user_manual_chapter(
 
 
 def open_exttv_quickstart(parent: QWidget | None = None) -> None:
-    """Mode d'emploi ExTTV (docs/EXTTV_MODE_EMPLOI.md)."""
+    """Mode d'emploi ExTTV — exploration des TTV (docs/EXTTV_MODE_EMPLOI.md)."""
     path = exttv_quickstart_path()
     if not path.is_file():
         QMessageBox.critical(
             parent,
-            "Mode d'emploi ExTTV",
+            "ExTTV — exploration des TTV",
             f"Fichier introuvable :\n{path}\n\n"
             "Réinstallez la distribution ou restaurez "
             "docs/EXTTV_MODE_EMPLOI.md.",
@@ -167,14 +167,14 @@ def open_exttv_quickstart(parent: QWidget | None = None) -> None:
     except OSError as exc:
         QMessageBox.critical(
             parent,
-            "Mode d'emploi ExTTV",
+            "ExTTV — exploration des TTV",
             f"Lecture impossible :\n{exc}",
         )
         return
 
     _show_text_dialog(
         parent,
-        window_title="NPOAP — Mode d'emploi ExTTV",
+        window_title="NPOAP — ExTTV (exploration des TTV)",
         source_label="docs/EXTTV_MODE_EMPLOI.md",
         body=raw,
     )

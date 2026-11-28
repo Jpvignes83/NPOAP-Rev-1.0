@@ -34,9 +34,9 @@ Mode d’emploi ExTTV : [`EXTTV_MODE_EMPLOI.md`](EXTTV_MODE_EMPLOI.md).
 
 ---
 
-## 3. ExTTV (workflow natif)
+## 3. ExTTV (exploration des TTV)
 
-Panneau droit de l’onglet *Photométrie Exoplanètes* : chaîne **batman + UltraNest + ExoTETHyS** (+ **lightkurve** / MAST, **Wōtan**), catalogues **ExoClock** / **NASA Exoplanet Archive**. Backend : `core/exttv_pipeline.py` ; sorties : `output/exttv/`.
+**ExTTV = exploration des TTV** (*Transit Timing Variations*). Panneau droit de l’onglet *Photométrie Exoplanètes* : chaîne **batman + UltraNest + ExoTETHyS** (+ **lightkurve** / MAST, **Wōtan**), catalogues **ExoClock** / **NASA Exoplanet Archive**, pour produire des mid-times et analyser les O − C. Backend : `core/exttv_pipeline.py` ; sorties : `output/exttv/`.
 
 | Composant | Rôle | Citation / lien |
 |-----------|------|-----------------|

@@ -1,8 +1,9 @@
-# Mode d'emploi pratique — Workflow ExTTV natif
+# Mode d'emploi pratique — ExTTV (exploration des TTV)
 
+> **ExTTV = exploration des TTV** (*Transit Timing Variations*).
 > Panneau **droit** de l'onglet *Photométrie Exoplanètes*.
-> Implémentation Python native de la chaîne **batman + UltraNest + ExoTETHyS**,
-> alimentée par **ExoClock / NASA Exoplanet Archive** et **lightkurve (MAST)**.
+> Chaîne native **batman + UltraNest + ExoTETHyS**, alimentée par
+> **ExoClock / NASA Exoplanet Archive** et **lightkurve (MAST)**.
 
 Pour la description détaillée, voir aussi le manuel utilisateur §4.8
 (`docs/MANUEL_UTILISATEUR.md`) et le résumé dans
@@ -12,25 +13,22 @@ Pour la description détaillée, voir aussi le manuel utilisateur §4.8
 
 ## But du workflow
 
-**ExTTV** sert à analyser des **courbes de lumière déjà extraites** (surtout
-**TESS / Kepler / K2**, ou un CSV local type HOPS / AAVSO) afin de :
+**ExTTV** signifie **exploration des TTV**. L’objectif principal est de
+mesurer des **instants de milieu de transit** (mid-times) à partir de
+courbes de lumière déjà extraites, puis d’**explorer les variations de
+timing** (diagrammes O − C, modèles TTV).
 
-1. **récupérer** les paramètres planète / étoile (éphémérides ExoClock ou NASA) ;
-2. **préparer** les données (découpage en cycles de transit, détrendage) ;
-3. **ajuster** chaque transit avec un modèle physique (**batman**) et une
-   inférence bayésienne (**UltraNest**), avec coefficients de limb-darkening
-   (**ExoTETHyS**) ;
-4. **mesurer** les instants de milieu de transit (mid-times) ;
-5. **étudier les TTV** (variations O − C : fusion des mid-times, fit, visualisation).
+Pour y parvenir, le workflow analyse des **LC** (surtout **TESS / Kepler / K2**,
+ou un CSV local type HOPS / AAVSO) en :
 
-En résumé : ce n’est **pas** une réduction d’images FITS (rôle de **HOPS** à
-gauche du même onglet), mais la chaîne **post-photométrie → fit de transit →
-TTV** entièrement intégrée à NPOAP, sans exécutable externe. Les sorties vont
-dans `output/exttv/`.
+1. **récupérant** les paramètres planète / étoile (ExoClock ou NASA) ;
+2. **préparant** les données (cycles de transit, détrendage) ;
+3. **ajustant** chaque transit (**batman** + **UltraNest**, LDC **ExoTETHyS**) ;
+4. **fusionnant** les mid-times et **explorant les TTV** (fit, visualisation).
 
-Utilisez **HOPS** quand vous partez de vos poses sol ; utilisez **ExTTV** quand
-vous partez d’une lightcurve satellitaire (ou d’un CSV) et voulez des mid-times
-/ TTV de façon reproductible.
+Ce n’est **pas** une réduction d’images FITS (rôle de **HOPS** à gauche) :
+HOPS produit la photométrie sol ; **ExTTV explore les TTV** sur des LC déjà
+disponibles. Sorties dans `output/exttv/`.
 
 ---
 

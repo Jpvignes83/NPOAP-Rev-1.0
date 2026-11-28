@@ -2,7 +2,7 @@
 
 **NPOAP** (*Night Photometry and Observation Analysis Platform*) est une interface graphique qui assemble des outils Python d’astrophysique pour l’astrophotométrie et les transitoires : réduction CCD, astrométrie, photométrie, courbes de lumière, exoplanètes (**HOPS** modifié et workflow **ExTTV**), occultations, spectroscopie, etc.
 
-L’interface produit par défaut est **Qt** (`main_qt.py`, PySide6). HOPS reste une application **Tk** lancée en processus externe depuis l’onglet *Photométrie Exoplanètes* ; le panneau droit **ExTTV** traite les courbes satellitaires (batman / UltraNest / ExoTETHyS).
+L’interface produit par défaut est **Qt** (`main_qt.py`, PySide6). HOPS reste une application **Tk** lancée en processus externe depuis l’onglet *Photométrie Exoplanètes* ; le panneau droit **ExTTV** (*exploration des TTV*) traite les courbes satellitaires (batman / UltraNest / ExoTETHyS → mid-times / O − C).
 
 ## Documentation
 
@@ -16,7 +16,7 @@ L’interface produit par défaut est **Qt** (`main_qt.py`, PySide6). HOPS reste
 | [`docs/MANUEL_NPOAP.md`](docs/MANUEL_NPOAP.md) | Source Markdown du manuel général |
 | [`docs/MANUEL_HOPS_MODIFIE.md`](docs/MANUEL_HOPS_MODIFIE.md) | Source Markdown du manuel HOPS modifié |
 | [`docs/ACKNOWLEDGEMENTS.md`](docs/ACKNOWLEDGEMENTS.md) | Remerciements, licences et citations (HOPS-modified, ExTTV, SPDE, etc.) |
-| [`docs/EXTTV_MODE_EMPLOI.md`](docs/EXTTV_MODE_EMPLOI.md) | Mode d’emploi du workflow **ExTTV** |
+| [`docs/EXTTV_MODE_EMPLOI.md`](docs/EXTTV_MODE_EMPLOI.md) | Mode d’emploi **ExTTV** (exploration des TTV) |
 | [`docs/WSL_VERY_LITE.md`](docs/WSL_VERY_LITE.md) | Installation WSL « very lite » |
 
 ## Prérequis
@@ -64,4 +64,4 @@ Les outils tiers (dont HOPS, licence MIT) conservent leurs licences propres — 
 
 **HOPS** (HOlomon Photometric Software) : Angelos Tsiaras & Konstantinos Karpouzas.  
 **HOPS-modified / intégration NPOAP** : J.P. Vignes (`jeanpascal.vignes@gmail.com`).  
-**ExTTV** : workflow natif batman / UltraNest / ExoTETHyS — crédits détaillés dans [`docs/ACKNOWLEDGEMENTS.md`](docs/ACKNOWLEDGEMENTS.md).
+**ExTTV** (*exploration des TTV*) : batman / UltraNest / ExoTETHyS → mid-times / O − C — crédits dans [`docs/ACKNOWLEDGEMENTS.md`](docs/ACKNOWLEDGEMENTS.md).

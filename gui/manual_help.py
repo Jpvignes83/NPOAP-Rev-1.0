@@ -135,7 +135,7 @@ def open_exttv_quickstart(parent: tk.Misc | None = None) -> None:
     path = exttv_quickstart_path()
     if not path.is_file():
         messagebox.showerror(
-            "Mode d'emploi ExTTV",
+            "ExTTV — exploration des TTV",
             f"Fichier introuvable :\n{path}\n\n"
             "Réinstallez la distribution ou restaurez "
             "docs/EXTTV_MODE_EMPLOI.md.",
@@ -146,14 +146,14 @@ def open_exttv_quickstart(parent: tk.Misc | None = None) -> None:
         raw = path.read_text(encoding="utf-8", errors="replace")
     except OSError as e:
         messagebox.showerror(
-            "Mode d'emploi ExTTV",
+            "ExTTV — exploration des TTV",
             f"Lecture impossible :\n{e}",
             parent=parent,
         )
         return
 
     win = tk.Toplevel(parent)
-    win.title("NPOAP — Mode d'emploi ExTTV")
+    win.title("NPOAP — ExTTV (exploration des TTV)")
     win.geometry("920x640")
     outer = ttk.Frame(win, padding=8)
     outer.pack(fill=tk.BOTH, expand=True)

@@ -187,7 +187,7 @@ class ExTTVWorkflowTab(ttk.Frame):
         help_bar.pack(side=tk.TOP, fill=tk.X, padx=4, pady=(2, 4))
         ttk.Label(
             help_bar,
-            text="Workflow ExTTV natif — batman + ultranest + ExoTETHyS",
+            text="ExTTV — exploration des TTV (batman · UltraNest · ExoTETHyS)",
             font=("Arial", 9, "italic"),
             foreground="gray30",
         ).pack(side=tk.LEFT, padx=4)
@@ -1159,7 +1159,7 @@ class PhotometryExoplanetsTab(ttk.Frame):
         # Panneau droit : même onglet que HOPS — workflow ExTTV natif (A … H), dans un cadre dédié.
         workflow_outer = ttk.LabelFrame(
             right_frame,
-            text="Workflow ExTTV natif (batman · ultranest · ExoTETHyS)",
+            text="ExTTV — exploration des TTV (batman · UltraNest · ExoTETHyS)",
             padding=4,
         )
         workflow_outer.pack(fill=tk.BOTH, expand=True, padx=(2, 4), pady=4)

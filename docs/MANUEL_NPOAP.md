@@ -289,21 +289,22 @@ Pour le détail du flux HOPS (six étapes, exports ExoClock/ETD/AAVSO, différen
 
 **Pièges** : chemins relatifs ; première frame mauvaise ; comparateurs variables ; filtre incohérent. Ne pas retirer `tkinter`.
 
-### 7.2 ExTTV natif (droite)
+### 7.2 ExTTV natif (droite) — exploration des TTV
 
 Sous-onglets A→H : Satellite Data ; NASA/AAVSO ; Get Planet ; Prepare Data ; Transit Fitter ; Merger ; TTV ; Visualizer.
 
 ### But d’ExTTV
 
-**ExTTV** est le workflow **post-photométrie** du panneau droit : partir d’une
-**courbe de lumière** (TESS / Kepler / K2 via MAST, ou CSV local), récupérer les
-paramètres système, **ajuster les transits** (batman + UltraNest + ExoTETHyS) et
-produire des **mid-times** puis une analyse **TTV** (O − C).
+**ExTTV = exploration des TTV** (*Transit Timing Variations*).
 
-Il ne remplace pas **HOPS** (réduction FITS sol, gauche du même onglet) : HOPS
-extrait la photométrie depuis vos images ; ExTTV enchaîne **fit de transit →
-TTV** sur des LC déjà disponibles, sans binaire externe. Mode d’emploi détaillé :
-[`docs/EXTTV_MODE_EMPLOI.md`](EXTTV_MODE_EMPLOI.md).
+Workflow **post-photométrie** du panneau droit : partir d’une **courbe de
+lumière** (TESS / Kepler / K2 via MAST, ou CSV local), récupérer les paramètres
+système, **ajuster les transits** (batman + UltraNest + ExoTETHyS), produire des
+**mid-times**, puis **explorer les TTV** (O − C, fit, visualisation).
+
+Il ne remplace pas **HOPS** (réduction FITS sol, gauche) : HOPS extrait la
+photométrie ; **ExTTV explore les TTV** sur des LC déjà disponibles. Mode
+d’emploi : [`docs/EXTTV_MODE_EMPLOI.md`](EXTTV_MODE_EMPLOI.md).
 
 ### Workflow ExTTV
 
@@ -542,7 +543,7 @@ Toujours commencer par un **Accueil** cohérent (site, gain, API).
 | `doc/HOPS-MANUEL.pdf` | HOPS modifié + officiel 3.3 FR |
 | `README.md` / `README_INSTALLATION.md` | Install / lancement |
 | `docs/MANUEL_UTILISATEUR.md` | Détail exhaustif |
-| `docs/EXTTV_MODE_EMPLOI.md` | ExTTV |
+| `docs/EXTTV_MODE_EMPLOI.md` | ExTTV (exploration des TTV) |
 | `docs/ACKNOWLEDGEMENTS.md` | Crédits |
 | `tabs_enabled.json` | Onglets actifs |
 
