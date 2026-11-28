@@ -334,7 +334,7 @@ Fit Fourier **Beaming + Ellipsoïdal + Réflexion** hors transit/occultation (Fa
 - **Ag** effectif bande ≈ A_r / (Rp/a)² ; **Tb** jour/nuit (approx. corps noir)
 - **Test Mp** : masse depuis beaming vs ellipsoïdal vs RV
 - Graphiques phase OOT + composantes
-- **Sauvegarder résultats…** → dossier choisi, fichier ASCII ``{nom_planete}-results.txt``
+- **Sauvegarder résultats…** → ``output/Beer/{nom_planet}/{nom_planet}-results.txt`` (ASCII)
 
 **Pièges** : detrend trop agressif (sous-estime A_e/A_r) ; beaming ~ppm souvent marginal sur TESS seul ; Ag/Tb dépendent du modèle — toujours noter les hypothèses.
 

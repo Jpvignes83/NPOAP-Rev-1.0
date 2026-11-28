@@ -31,8 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from gui_qt.helpers.filedialog import get_existing_directory
-
+import config
 from core.beer_pipeline import (
     HAT_P_7_BEER_PRESET,
     BeerEphemeris,
@@ -235,7 +234,8 @@ class BeerTab(QWidget):
         btn_row = QHBoxLayout()
         self.btn_save_results = QPushButton("Sauvegarder résultats…")
         self.btn_save_results.setToolTip(
-            "Choisir un dossier et écrire {nom_planete}-results.txt (texte des résultats BEER)."
+            "Crée output/Beer/{nom_planet}/ et y écrit {nom_planet}-results.txt "
+            "(texte des résultats BEER)."
         )
         self.btn_save_results.clicked.connect(self._save_results)
         self.btn_reset = QPushButton("Reset")
@@ -303,12 +303,11 @@ class BeerTab(QWidget):
                 "Aucun résultat à sauvegarder — lancez d’abord l’analyse BEER.",
             )
             return
-        folder = get_existing_directory(self, "Dossier pour les résultats BEER", "")
-        if not folder:
-            return
         slug = _ascii_planet_slug(self._planet_name_for_file())
-        path = Path(folder) / f"{slug}-results.txt"
+        out_dir = Path(config.OUTPUT_DIR) / "Beer" / slug
+        path = out_dir / f"{slug}-results.txt"
         try:
+            out_dir.mkdir(parents=True, exist_ok=True)
             path.write_text(text + "\n", encoding="utf-8")
         except OSError as exc:
             QMessageBox.warning(self, "Sauvegarde", str(exc))
