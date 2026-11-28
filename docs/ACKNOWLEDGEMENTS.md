@@ -1,24 +1,26 @@
 # Remerciements (Acknowledgments)
 
-NPOAP utilise de nombreuses bibliothèques et outils open-source de la communauté scientifique. Nous tenons à remercier les développeurs et contributeurs suivants :
+NPOAP s’appuie sur de nombreuses bibliothèques et services open-source de la communauté scientifique. Ce document regroupe les crédits, licences et citations utiles. Manuels PDF : [`doc/NPOAP-MANUEL.pdf`](../doc/NPOAP-MANUEL.pdf), [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf).
 
-## Mises à jour depuis hier 08:00 (crédits techniques)
+## HOPS et HOPS-modified
 
-- **Sous-onglet 🌟 Étoiles Variables** (onglet **⭐ Etoiles**, distribution **`binary_stars`**) : remerciements à l’**AAVSO** pour le catalogue **VSX** et le format **Extended File Format** de soumission des observations ; à **VizieR/CDS** et **astroquery** pour l’accès VSX et **Gaia DR3** (comparateurs photométriques) ; à la communauté **Astropy** / **photutils** pour la photométrie par ouvertures et les conversions temporelles **BJD-TDB**.
-- **Profil de distribution `binary_stars` (option 4)** : inclut désormais **Étoiles Binaires**, **Easy Lucky Imaging** et **Étoiles Variables** sous un même onglet **⭐ Etoiles**.
-- **Workflow ExoPlanetPie natif** (panneau droit de l'onglet *Photométrie Exoplanètes*) : remerciements aux mainteneurs de **`batman-package`** (Laura Kreidberg), **`ExoTETHyS`** (Giuseppe Morello et al., UCL Exoplanets), **`ultranest`** (Johannes Buchner) et **`lightkurve`** (équipes Kepler/TESS GO Office, NASA Ames / STScI). Ces bibliothèques rendent possible la ré-implémentation Python native de la chaîne `batman + ultranest + ExoTETHyS` directement dans NPOAP (catalogues **ExoClock** / **NASA Exoplanet Archive**, courbes TESS / Kepler via **MAST**), sans dépendre d'un binaire externe.
-- **Nouveau profil de distribution `photometrie_exoplanetes`** : *Accueil + Photométrie Exoplanètes uniquement*, généré par `build/build_distribution.py` (option **8** de `construire_distribution.bat`). Permet de redistribuer une version allégée (~17 paquets pip, sans `ccdproc`/`reproject`/`phoebe`/`sora-astro`/`sncosmo`) centrée sur HOPS + workflow natif.
-- **Prospector + FSPS via WSL** : la voie Linux (`Installation_fsps\prospector.bat` + `install_prospector_wsl.sh`) est désormais le chemin principal pour un FSPS fonctionnel.
-- **WSL / shell robustness** : remerciements aux communautés **WSL**, **Bash** et **CMake** pour les pratiques de robustesse (gestion des fins de ligne, quoting, exécution non interactive) qui ont permis de stabiliser le flux d'installation.
-- **STDPipe/ASTRiDE/photutils** : remerciements aux mainteneurs pour la compatibilité continue ; NPOAP applique désormais une dégradation propre quand certains couples de versions ne sont pas alignés.
-- **Écosystème packaging Python** : `setuptools`, `pip`, `conda`, `scikit-build-core` et l'outillage autour des wheels/compilation ont joué un rôle central dans le diagnostic et la stabilisation multi-environnements.
-- **ExoClock (mai 2026)** : catalogue en ligne **`planets_json`** et module pip **`exoclock`** pour les éphémérides de nuit et HOPS ; **`exoclock`** fait partie du profil d’installation **cœur** (`requirements_install_core.txt`).
-- **NINA** : logiciel d’acquisition et d’automatisation (https://nighttime-imaging.eu/) ; l’onglet **Contrôle NINA** de NPOAP s’appuie sur l’**API avancée HTTP** fournie par NINA et ses contributeurs.
+- **HOPS** (*HOlomon Photometric Software*) — photométrie et ajustement de transits d’exoplanètes.
+  - Auteurs / copyright d’origine : **Angelos Tsiaras** et **Konstantinos Karpouzas** (Copyright © 2017–2020 Angelos Tsiaras ; licence **MIT**).
+  - Site et distribution upstream : [ExoWorlds Spies — Software](https://exoworldsspies.com/software).
+  - Archive livrée avec NPOAP : `external_apps/hopsmodified.zip` (version typique **3.3.7**).
+- **HOPS-modified / intégration NPOAP** : adaptations, correctifs et liaison Qt réalisés par **J.P. Vignes** (`jeanpascal.vignes@gmail.com`).
+  - Panneau Qt : `gui_qt/hops_panel.py` (processus Tk externe : installer le ZIP, lancer / arrêter, journal).
+  - Manuel dédié : [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf) (source Markdown : [`MANUEL_HOPS_MODIFIE.md`](MANUEL_HOPS_MODIFIE.md)).
+  - Exports vers **ExoClock**, **ETD** (VarAstro) et **AAVSO** depuis l’étape *Fitting* de HOPS.
 
-## Crédits NPOAP / HOPS-modified
+## Intégrations et profils NPOAP (crédits techniques)
 
-- **Responsable de l'intégration HOPS-modified** : J.P Vignes
-- **Contact** : jeanpascal.vignes@gmail.com
+- **Étoiles Variables** (onglet **Étoiles**, profil `binary_stars`) : **AAVSO** (VSX, Extended File Format), **VizieR/CDS**, **astroquery**, **Astropy** / **photutils** (ouvertures, **BJD-TDB**).
+- **Workflow ExoPlanetPie natif** (panneau droit *Photométrie Exoplanètes*) : **batman-package** (Laura Kreidberg), **ExoTETHyS** (Giuseppe Morello et al., UCL Exoplanets), **ultranest** (Johannes Buchner), **lightkurve** (Kepler/TESS GO Office) — catalogues **ExoClock** / **NASA Exoplanet Archive**, courbes via **MAST**.
+- **Profil `photometrie_exoplanetes`** : distribution allégée centrée sur HOPS + workflow natif (lorsque les scripts de build sont fournis).
+- **ExoClock** : catalogue `planets_json` et module pip **`exoclock`** pour les éphémérides de nuit et HOPS.
+- **NINA** : [nighttime-imaging.eu](https://nighttime-imaging.eu/) — onglet **Contrôle NINA** via l’API HTTP avancée.
+- **Prospector / FSPS**, **WSL**, **STDPipe** / **ASTRiDE** / **photutils**, et l’écosystème **pip** / **conda** : voir les sections détaillées ci-dessous.
 
 ## Bibliothèques Python principales
 
@@ -111,11 +113,11 @@ NPOAP utilise de nombreuses bibliothèques et outils open-source de la communaut
   - **Citation** : Hippke, David, Mulders & Heller (2019), *AJ*, 158, 143 ; DOI [10.3847/1538-3881/ab3984](https://doi.org/10.3847/1538-3881/ab3984) ; arXiv:1906.00966
   - Licence MIT
 
-- **HOPS (HOlomon Photometric Software)** : logiciel de photométrie exoplanètes intégré dans l'onglet Photométrie Exoplanètes
-  - Auteurs : **Angelos Tsiaras** et **Konstantinos Karpouzas**
-  - Copyright (c) 2017 Angelos Tsiaras and Konstantinos Karpouzas
-  - Licence MIT
-  - Les écrans d’export vers **ExoClock**, **ETD** et **AAVSO** renvoient notamment vers la base **Exoplanet Transit Database (ETD)** hébergée sur **VarAstro** (https://var.astro.cz/fr/Exoplanets)
+- **HOPS (HOlomon Photometric Software)** : logiciel de photométrie exoplanètes (onglet *Photométrie Exoplanètes*, panneau Qt → process Tk)
+  - Auteurs d’origine : **Angelos Tsiaras** et **Konstantinos Karpouzas**
+  - Copyright (c) 2017–2020 Angelos Tsiaras — licence MIT
+  - **HOPS-modified** (intégration NPOAP) : **J.P. Vignes** — archive `external_apps/hopsmodified.zip` ; manuel [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf)
+  - Exports **ExoClock**, **ETD** (VarAstro, https://var.astro.cz/fr/Exoplanets) et **AAVSO**
 
 - **exoclock** : bibliothèque Python liée au projet **ExoClock** (éphémérides et catalogue d’exoplanètes en transit pour la mission ARIEL et le suivi au sol)
   - Utilisée dans la chaîne **HOPS** et, dans NPOAP, comme source complémentaire dans l’onglet **Observation de la nuit** (agrégation avec la NASA Exoplanet Archive)
@@ -193,7 +195,7 @@ NPOAP utilise de nombreuses bibliothèques et outils open-source de la communaut
 
 ## Services et catalogues externes
 
-## Remerciements spécifiques - Réduction / PTC
+### Remerciements spécifiques — Réduction / PTC
 
 - **N.I.N.A. (Nighttime Imaging 'N' Astronomy)** : logiciel d'acquisition utilisé par de nombreux utilisateurs NPOAP pour préparer des sequences flats/bias (dont les sequences PTC).  
   Site : https://nighttime-imaging.eu/
@@ -390,6 +392,7 @@ Pour plus d'informations sur les licences spécifiques, consultez :
 ## Remerciements spéciaux
 
 Nous remercions particulièrement :
+- **Angelos Tsiaras** et **Konstantinos Karpouzas** pour **HOPS**, et **J.P. Vignes** pour **HOPS-modified** / l’intégration NPOAP
 - L’**AAVSO** et les mainteneurs du catalogue **VSX** pour l’index des étoiles variables et les standards de soumission des observations
 - Le **Rio Group** et les contributeurs de **SORA** (`sora-astro`) pour les capacités de prédiction et de cartographie d’occultations
 - **Michael Camilleri** pour le dépôt **occultation-tools** (documentation et modèles autour de SharpCap et du timing)
