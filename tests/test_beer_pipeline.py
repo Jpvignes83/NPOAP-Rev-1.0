@@ -7,9 +7,13 @@ import numpy as np
 
 from core.beer_pipeline import (
     HAT_P_7_BEER_PRESET,
+    KEPLER_BKJD_OFFSET,
+    TESS_BTJD_OFFSET,
+    align_lc_time_to_ephemeris_bjd,
     beer_model,
     eclipse_mask,
     ephemeris_from_preset,
+    lightkurve_time_to_bjd,
     mp_from_beaming_ppm,
     mp_from_ellipsoidal_ppm,
     orbital_phase,
@@ -25,6 +29,63 @@ def test_orbital_phase_wrap():
     assert abs(phi[0]) < 1e-9
     assert abs(phi[1] - 0.5) < 1e-9
     assert abs(phi[2]) < 1e-9
+
+
+def test_lightkurve_time_to_bjd_bkjd_btjd():
+    bkjd = np.array([100.0, 200.0])
+    t, msg = lightkurve_time_to_bjd(bkjd, time_format="bkjd")
+    assert np.allclose(t, bkjd + KEPLER_BKJD_OFFSET)
+    assert "BKJD" in msg
+
+    btjd = np.array([1500.0, 1600.0])
+    t2, msg2 = lightkurve_time_to_bjd(btjd, time_format="btjd", mission="TESS")
+    assert np.allclose(t2, btjd + TESS_BTJD_OFFSET)
+    assert "BTJD" in msg2
+
+    already = np.array([2455000.0, 2455001.0])
+    t3, msg3 = lightkurve_time_to_bjd(already, time_format="jd")
+    assert np.allclose(t3, already)
+    assert "offset" in msg3.lower() or "jd" in msg3.lower()
+
+
+def test_align_lc_time_to_ephemeris_bjd_kepler():
+    t0 = 2455000.0
+    bkjd = np.array([120.0, 130.0, 140.0])
+    t, msg = align_lc_time_to_ephemeris_bjd(bkjd, t0)
+    assert msg is not None and "BKJD" in msg
+    assert np.allclose(t, bkjd + KEPLER_BKJD_OFFSET)
+    # Déjà en BJD → pas de double offset
+    t2, msg2 = align_lc_time_to_ephemeris_bjd(t, t0)
+    assert msg2 is None
+    assert np.allclose(t2, t)
+
+
+def test_fit_recovers_when_time_was_bkjd():
+    """Régression Kepler-76-like : TIME en BKJD + T0 BJD ne doit plus casser le masque."""
+    lc = synthesize_beer_lc(
+        n=2500,
+        a_b_ppm=14.0,
+        a_e_ppm=21.0,
+        a_r_ppm=50.0,
+        noise_ppm=40.0,
+        seed=11,
+    )
+    eph = ephemeris_from_preset(HAT_P_7_BEER_PRESET)
+    eph.t0_bjd = float(lc["time"][0])
+    # Simule lightkurve brut : BKJD = BJD − 2454833
+    time_bkjd = lc["time"] - KEPLER_BKJD_OFFSET
+    res = run_beer_analysis(
+        time_bkjd,
+        lc["flux"],
+        lc["flux_err"],
+        eph=eph,
+        detrend=True,
+        detrend_method="poly",
+    )
+    assert any("BKJD" in m for m in res.messages)
+    assert 5.0 < res.a_e_ppm < 50.0
+    assert 15.0 < res.a_r_ppm < 120.0
+    assert res.chi2_red < 50.0
 
 
 def test_eclipse_mask_centers():

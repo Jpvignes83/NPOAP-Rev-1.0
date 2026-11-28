@@ -38,6 +38,10 @@ DEFAULT_ALPHA_BEAM = -1.3  # d ln Fν / d ln ν → (3−α) ≈ 4.3
 DEFAULT_F_ELL = 1.5  # facteur marée / gravity-darkening ordre 1
 DEFAULT_LAMBDA_NM = 600.0  # bande effective Kepler ~600 nm ; TESS ~800 nm
 
+# Offsets lightkurve / MAST : TIME relatif → BJD_TDB
+KEPLER_BKJD_OFFSET = 2_454_833.0  # BKJD = BJD − 2454833
+TESS_BTJD_OFFSET = 2_457_000.0  # BTJD = BJD − 2457000
+
 
 @dataclass
 class BeerEphemeris:
@@ -146,6 +150,81 @@ def read_lc_csv(path: Union[str, Path]) -> Dict[str, np.ndarray]:
     return {"time": arr[:, 0], "flux": arr[:, 1], "flux_err": arr[:, 2]}
 
 
+def lightkurve_time_to_bjd(
+    time_values: np.ndarray,
+    *,
+    time_format: Optional[str] = None,
+    mission: Optional[str] = None,
+) -> Tuple[np.ndarray, str]:
+    """
+    Convertit un axe temporel lightkurve (BKJD / BTJD / JD) en BJD_TDB.
+
+    lightkurve expose ``lc.time.value`` en BKJD (Kepler/K2) ou BTJD (TESS), alors
+    que les catalogues (ExoClock / NASA / exoplanet.eu) donnent Tc en BJD ~2.45e6.
+    Sans conversion, le phasage et le masque transit/occultation sont faux.
+    """
+    t = np.asarray(time_values, dtype=float)
+    fmt = (time_format or "").strip().lower()
+    mission_l = (mission or "").strip().lower()
+
+    if fmt in ("bkjd", "bkjd_tdb"):
+        return t + KEPLER_BKJD_OFFSET, "BKJD→BJD (+2454833)"
+    if fmt in ("btjd", "btjd_tdb"):
+        return t + TESS_BTJD_OFFSET, "BTJD→BJD (+2457000)"
+    if fmt in ("jd", "bjd", "bjd_tdb", "mjd"):
+        # Déjà une échelle absolue type JD/BJD (MJD rare mais non BKJD/BTJD).
+        return t, f"time.format={fmt or 'jd'} (pas d'offset)"
+
+    # Fallback mission si format absent / inconnu (Time après stitch).
+    med = float(np.nanmedian(t)) if np.any(np.isfinite(t)) else float("nan")
+    if np.isfinite(med) and med > 1.0e6:
+        return t, "déjà BJD/JD-like (médiane > 1e6)"
+    if mission_l.startswith("tess"):
+        return t + TESS_BTJD_OFFSET, "mission=TESS → BTJD→BJD (+2457000)"
+    if mission_l.startswith("kepler") or mission_l == "k2":
+        return t + KEPLER_BKJD_OFFSET, "mission=Kepler/K2 → BKJD→BJD (+2454833)"
+
+    # Dernier recours : heuristique sur l'amplitude typique BKJD (~100–2000) vs BTJD.
+    if np.isfinite(med) and med < 4000.0:
+        # Kepler Q1–Q17 ≈ BKJD 130–1600 ; TESS sectors ≈ BTJD 1300–3500+
+        # Sans mission on préfère BKJD si médiane < 2000 (Kepler-like), sinon BTJD.
+        if med < 2000.0:
+            return t + KEPLER_BKJD_OFFSET, "heuristique médiane→BKJD→BJD (+2454833)"
+        return t + TESS_BTJD_OFFSET, "heuristique médiane→BTJD→BJD (+2457000)"
+    return t, "aucun offset appliqué"
+
+
+def align_lc_time_to_ephemeris_bjd(
+    time: np.ndarray,
+    t0_bjd: float,
+) -> Tuple[np.ndarray, Optional[str]]:
+    """
+    Garde-fou : si T0 catalogue est en BJD (~2.45e6) et TIME en BKJD/BTJD (~1e2–1e4),
+    applique l'offset Kepler ou TESS le plus cohérent avec T0.
+    """
+    t = np.asarray(time, dtype=float)
+    t0 = float(t0_bjd)
+    if not np.isfinite(t0) or t0 < 1.0e6:
+        return t, None
+    med = float(np.nanmedian(t[np.isfinite(t)])) if np.any(np.isfinite(t)) else float("nan")
+    if not np.isfinite(med) or med > 1.0e6:
+        return t, None
+
+    candidates = (
+        (KEPLER_BKJD_OFFSET, "alignement auto BKJD→BJD (+2454833)"),
+        (TESS_BTJD_OFFSET, "alignement auto BTJD→BJD (+2457000)"),
+    )
+    # Choisir l'offset qui place la médiane LC le plus près de T0 (même mission).
+    best_off, best_msg, best_dist = None, None, float("inf")
+    for off, msg in candidates:
+        dist = abs((med + off) - t0)
+        if dist < best_dist:
+            best_dist, best_off, best_msg = dist, off, msg
+    if best_off is None:
+        return t, None
+    return t + float(best_off), best_msg
+
+
 def download_lightkurve_lc(
     target: str,
     mission: str = "Kepler",
@@ -153,7 +232,7 @@ def download_lightkurve_lc(
     quarter_or_sector: Optional[int] = None,
     cadence: str = "long",
 ) -> Dict[str, np.ndarray]:
-    """Télécharge une LC Kepler/TESS via lightkurve (PDCSAP si dispo)."""
+    """Télécharge une LC Kepler/TESS via lightkurve (PDCSAP si dispo), temps en BJD_TDB."""
     try:
         import lightkurve as lk
     except ImportError as exc:
@@ -180,6 +259,25 @@ def download_lightkurve_lc(
     if len(search) == 0:
         raise ValueError(f"Aucune LC lightkurve pour {target!r} ({mission}).")
 
+    # Une seule étoile : « Kepler-76 » renvoie KIC 4570931 + 4570949 (distance 0).
+    try:
+        from collections import Counter
+
+        tnames = [str(x) for x in search.target_name]
+        counts = Counter(tnames)
+        if len(counts) > 1:
+            # Plus de produits, puis nom (KIC) le plus élevé en cas d'égalité → 4570949 > 4570931
+            primary = sorted(counts.items(), key=lambda kv: (kv[1], kv[0]))[-1][0]
+            search = search[np.asarray(tnames) == primary]
+            logger.warning(
+                "Plusieurs target_name lightkurve pour %r : %s → conservation de %s.",
+                target,
+                sorted(counts.keys()),
+                primary,
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Filtre multi-cible lightkurve ignoré : %s", exc)
+
     # Préférer PDCSAP / SPOC
     try:
         lc = search.download_all()
@@ -195,7 +293,10 @@ def download_lightkurve_lc(
     stitched = stitched.remove_nans()
     if hasattr(stitched, "normalize"):
         stitched = stitched.normalize()
-    time = np.asarray(stitched.time.value, dtype=float)
+    raw_time = np.asarray(stitched.time.value, dtype=float)
+    fmt = getattr(stitched.time, "format", None)
+    time, tmsg = lightkurve_time_to_bjd(raw_time, time_format=fmt, mission=mission)
+    logger.info("lightkurve temps : %s (format=%s)", tmsg, fmt)
     flux = np.asarray(stitched.flux.value, dtype=float)
     if hasattr(stitched, "flux_err") and stitched.flux_err is not None:
         ferr = np.asarray(stitched.flux_err.value, dtype=float)
@@ -478,6 +579,12 @@ def fit_beer_oot(
         e = np.asarray(flux_err, dtype=float)
 
     messages: list[str] = []
+    t, align_msg = align_lc_time_to_ephemeris_bjd(t, eph.t0_bjd)
+    if align_msg:
+        messages.append(
+            align_msg
+            + " — TIME lightkurve/CSV était en échelle relative, T0 catalogue en BJD."
+        )
     phi_all = orbital_phase(t, eph.t0_bjd, eph.period_d)
     m_ecl = eclipse_mask(phi_all, eph.transit_half_phase, eph.occultation_half_phase)
 
@@ -571,7 +678,7 @@ def fit_beer_oot(
     Xw = X * w[:, None]
     try:
         cov = np.linalg.inv(Xw.T @ Xw)
-        # rescale by χ²_red
+        # rescale by χ²_red (élargit les σ des paramètres ; ne renormalise pas ey)
         dof = max(int(len(y) - 4), 1)
         chi2_red = best_chi2 / dof
         cov = cov * max(chi2_red, 1.0)
@@ -579,6 +686,12 @@ def fit_beer_oot(
     except np.linalg.LinAlgError:
         chi2_red = best_chi2 / max(int(len(y) - 4), 1)
         err = np.array([0.0, ab * 0.2, ae * 0.2, ar * 0.2])
+
+    if chi2_red > 50.0:
+        messages.append(
+            f"χ²_red={chi2_red:.1f} très élevé : vérifier échelle de temps (BJD vs BKJD/BTJD), "
+            "masque transit/occultation, ou sous-estimation des σ PDCSAP (rescale non appliqué aux ey)."
+        )
 
     ab_err, ae_err, ar_err = float(err[1]), float(err[2]), float(err[3])
     # δ uncertainty rough from grid curvature
