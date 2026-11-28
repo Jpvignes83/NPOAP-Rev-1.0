@@ -269,7 +269,9 @@ Ce n’est **pas** un substitut à HOPS (transits exoplanètes guidés) ni à ST
 
 ### 7.1 Panneau HOPS (gauche)
 
-Installer ZIP ; Lancer/Arrêter ; journal. Détail : `doc/HOPS-MANUEL.pdf`.
+Installer ZIP ; Lancer/Arrêter ; journal.
+
+Pour le détail du flux HOPS (six étapes, exports ExoClock/ETD/AAVSO, différences HOPS-modified), **reportez-vous au manuel dédié** [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf).
 
 ### Workflow HOPS (depuis NPOAP)
 
