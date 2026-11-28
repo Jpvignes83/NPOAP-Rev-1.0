@@ -1,0 +1,18 @@
+============================================================ 
+NPOAP - Installation optionnelle (demarrage: 27/11/2026 20:47:25,06) 
+Dossier: C:\Users\docke\OneDrive\Bureau\NPOAP-Ver.Beta-2.0 
+============================================================ 
+[SKIP] Ignore par l'utilisateur: Visual C++ Build Tools / MSVC
+[SKIP] Ignore par l'utilisateur: CMake (build C++/KBMOD)
+[SKIP] Ignore par l'utilisateur: Sous-systeme Windows pour Linux (WSL)
+[SKIP] Ignore par l'utilisateur: Distribution WSL very_Lite (Ubuntu-NPOAP-Lite)
+[SKIP] Ignore par l'utilisateur: Astrometry.net dans WSL
+[SKIP] Ignore par l'utilisateur: WSL astroenv Python 3.11
+[SKIP] Ignore par l'utilisateur: KBMOD sous WSL/Linux (installation auto)
+[SKIP] Ignore par l'utilisateur: gfortran Windows
+[SKIP] Ignore par l'utilisateur: requirements_install_optionnels
+
+============================================================
+Fin: 27/11/2026 20:48:33,18 
+Echecs: 0 ; Fichiers manquants: 0 
+============================================================

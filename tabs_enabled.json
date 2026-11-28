@@ -1,0 +1,17 @@
+{
+  "home": true,
+  "ephemerides": true,
+  "nina_control": true,
+  "data_reduction": true,
+  "photometry_exoplanets": true,
+  "asteroid_photometry": true,
+  "occultations": true,
+  "transient_photometry": true,
+  "binary_stars": true,
+  "easy_lucky_imaging": true,
+  "variable_stars": true,
+  "cluster_analysis": true,
+  "spectroscopy": true,
+  "catalogues": true,
+  "data_analysis": true
+}
