@@ -19,7 +19,11 @@ Voir **[README_INSTALLATION.md](README_INSTALLATION.md)** et la documentation da
 
 ## Lancement
 
-Après installation, utiliser le script **`LANCEMENT.bat`** (copié à la racine du dossier d’installation) ou exécuter `main.py` dans l’environnement configuré.
+Après installation, utiliser le script **`LANCER_NPOAP_QT_ASTROENV.bat`** ou exécuter `python main_qt.py` dans l’environnement **astroenv**.
+
+### Onglet BEER
+
+Courbe de phase **Beaming / Ellipsoïdal / Réflexion** : clé `beer` dans `tabs_enabled.json`, panneau `gui_qt/beer_tab.py`, pipeline `core/beer_pipeline.py`. Entrée CSV ou lightkurve ; sorties Ag, Tb, A_b/A_e/A_r, test Mp et probabilités de détection. Voir `docs/MANUEL_NPOAP.md` §7bis.
 
 ## Licence et crédits
 

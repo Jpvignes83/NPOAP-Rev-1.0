@@ -8,6 +8,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
 from gui_qt.asteroid_photometry import AsteroidPhotometryTab
+from gui_qt.beer_tab import BeerTab
 from gui_qt.catalogues_tab import CataloguesTab
 from gui_qt.cluster_analysis_tab import ClusterAnalysisTab
 from gui_qt.data_reduction_tab import DataReductionTab
@@ -108,6 +109,12 @@ class MainWindow(QMainWindow):
                 if tab_enabled("photometry_exoplanets") or tab_enabled("data_analysis"):
                     self.photometry_exoplanets_tab = PhotometryExoplanetsTab(self.tabs)
                     self.tabs.addTab(self.photometry_exoplanets_tab, label)
+                continue
+
+            if key == "beer":
+                if tab_enabled(key):
+                    self.beer_tab = BeerTab(self.tabs)
+                    self.tabs.addTab(self.beer_tab, label)
                 continue
 
             if key == "cluster_analysis":

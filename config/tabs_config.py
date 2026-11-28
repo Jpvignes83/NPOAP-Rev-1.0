@@ -7,6 +7,7 @@ ENABLED_TABS = {
     'nina_control': True,
     'data_reduction': True,
     'photometry_exoplanets': True,
+    'beer': True,
     'asteroid_photometry': True,
     'occultations': True,
     'transient_photometry': True,
