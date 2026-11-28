@@ -1,6 +1,6 @@
-# Installation NPOAP Beta 2.0 — Windows
+# Installation NPOAP 1.0 — Windows
 
-Ce guide décrit l’installation de **NPOAP Ver. Beta 2.0** sur Windows 10/11.
+Ce guide décrit l’installation de **NPOAP Ver. 1.0** sur Windows 10/11.
 
 **Parcours recommandé (distribution autonome)** : double-clic sur `INSTALLER_NPOAP_AUTONOME_WINDOWS.bat` → environnement Conda `astroenv` → lancement Qt (`LANCER_NPOAP_ASTROENV.bat` / `main_qt.py`).
 
@@ -34,7 +34,7 @@ Droits administrateur : **pas obligatoires** pour le parcours autonome (`INSTALL
 
 | Script | Rôle |
 |--------|------|
-| `INSTALLER_NPOAP_AUTONOME_WINDOWS.bat` | Entrée **autonome** Beta 2.0 : profil requirements autonome, rappels Qt / HOPS / WSL, puis appel ASTROENV. |
+| `INSTALLER_NPOAP_AUTONOME_WINDOWS.bat` | Entrée **autonome** 1.0 : profil requirements autonome, rappels Qt / HOPS / WSL, puis appel ASTROENV. |
 | `INSTALLER_NPOAP_ASTROENV_WINDOWS.bat` | Cœur Conda + pip : localise Miniconda/Anaconda, crée `astroenv`, `pip install -r requirements.txt`, smoke PySide6 / pyqtgraph / tkinter. |
 
 **GUI produit** : **Qt** (`main_qt.py`) avec **PySide6 ≥ 6.6** et **pyqtgraph ≥ 0.13** (pip uniquement — ne pas installer un paquet conda `qt` en parallèle).
@@ -110,10 +110,6 @@ Si `protect_files.bat` / `unprotect_files.bat` sont présents : lecture seule su
 
 - **`docs/MANUEL_INSTALLATION.md`** — installation détaillée
 - **`docs/MANUEL_UTILISATEUR.md`** — utilisation
-- **`docs/DISTRIBUTION_AUTONOME.md`** — contenu des archives autonomes (runtime, exclusion `construire_*`)
+- **`docs/EXOPLANETPIE_MODE_EMPLOI.md`** — contenu des archives autonomes (runtime, exclusion `construire_*`)
 - **`docs/WSL_VERY_LITE.md`** — profil Linux very_Lite
 - Logs dans `logs/`
-
----
-
-**NPOAP Beta 2.0 — Installation Windows (autonome Qt / `astroenv`)**
