@@ -34,10 +34,8 @@ from core.beer_pipeline import (
     BeerEphemeris,
     BeerFitResult,
     download_lightkurve_lc,
-    ephemeris_from_preset,
     read_lc_csv,
     run_beer_analysis,
-    synthesize_beer_lc,
 )
 from gui_qt.helpers.worker import run_in_thread
 from gui_qt.manual_help import add_manual_help_header
@@ -127,10 +125,6 @@ class BeerTab(QWidget):
         lk_row.addWidget(self.mission_combo)
         lk_row.addWidget(btn_lk)
         dform.addRow("Cible MAST", lk_row)
-
-        btn_demo = QPushButton("Charger démo synthétique (HAT-P-7-like)")
-        btn_demo.clicked.connect(self._load_demo)
-        dform.addRow("", btn_demo)
         left.addWidget(g_data)
 
         # --- Éphémérides ---
@@ -162,10 +156,6 @@ class BeerTab(QWidget):
             "Demi-largeur occultation (φ)",
             spin("occultation_half_phase", 0.005, 0.15, 0.005, 3),
         )
-
-        btn_preset = QPushButton("Préset HAT-P-7 b (Welsh / Winn)")
-        btn_preset.clicked.connect(self._apply_hatp7_preset)
-        eform.addRow("", btn_preset)
         left.addWidget(g_eph)
 
         # --- Options fit ---
@@ -236,7 +226,7 @@ class BeerTab(QWidget):
                 f"Reset — LC conservée ({n} points). Modifiez les paramètres puis relancez."
             )
         else:
-            self.status.setText("Reset — chargez une LC ou la démo, puis lancez l’analyse.")
+            self.status.setText("Reset — chargez une LC, puis lancez l’analyse.")
 
     def _apply_hatp7_preset(self) -> None:
         p = HAT_P_7_BEER_PRESET
@@ -297,15 +287,6 @@ class BeerTab(QWidget):
         except Exception as exc:
             QMessageBox.warning(self, "Lecture CSV", str(exc))
 
-    def _load_demo(self) -> None:
-        self._apply_hatp7_preset()
-        self._lc = synthesize_beer_lc()
-        self.path_edit.setText("(démo synthétique)")
-        self.status.setText(
-            f"Démo synthétique : {len(self._lc['time'])} points "
-            "(A_b≈5, A_e≈37, A_r≈60 ppm)."
-        )
-
     def _download_lk(self) -> None:
         target = self.target_edit.text().strip()
         if not target:
@@ -337,7 +318,7 @@ class BeerTab(QWidget):
             QMessageBox.information(
                 self,
                 "BEER",
-                "Chargez un CSV, une LC lightkurve, ou la démo synthétique.",
+                "Chargez un CSV ou une LC lightkurve.",
             )
             return
         eph = self._eph_from_ui()
