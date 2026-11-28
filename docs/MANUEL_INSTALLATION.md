@@ -2,7 +2,7 @@
 
 **NPOAP - Nouvelle Plateforme d'Observation et d'Analyse Photométrique**
 
-Version 1.0 (révisions : `test_installation.py`, **wotan**, Prospector/FSPS WSL, gain PTC, **ExoPlanetPie natif**, profil **`photometrie_exoplanetes`** ; **mai 2026** : installation en **deux profils pip** — `requirements_install_core.txt` (`installation.bat`) et `requirements_install_optionnels.txt` (`install_optionnels.bat`) ; **`exoclock`** dans le **cœur** ; onglet **Contrôle NINA** ; publication distro **full** → [PUBLICATION_DISTRIBUTION_FULL.md](PUBLICATION_DISTRIBUTION_FULL.md))
+Version 1.0 (révisions : `test_installation.py`, **wotan**, Prospector/FSPS WSL, gain PTC, **ExTTV natif**, profil **`photometrie_exoplanetes`** ; **mai 2026** : installation en **deux profils pip** — `requirements_install_core.txt` (`installation.bat`) et `requirements_install_optionnels.txt` (`install_optionnels.bat`) ; **`exoclock`** dans le **cœur** ; onglet **Contrôle NINA** ; publication distro **full** → [PUBLICATION_DISTRIBUTION_FULL.md](PUBLICATION_DISTRIBUTION_FULL.md))
 
 **Responsable HOPS-modified** : J.P Vignes  
 **Contact** : jeanpascal.vignes@gmail.com
@@ -11,7 +11,7 @@ Version 1.0 (révisions : `test_installation.py`, **wotan**, Prospector/FSPS WSL
 
 ## Mises à jour depuis hier 08:00
 
-- **Workflow ExoPlanetPie natif** (panneau droit de l'onglet *🔭 Photométrie Exoplanètes*, à côté de HOPS) : ré-implémentation en Python natif de la chaîne **batman + ultranest + ExoTETHyS** avec récupération des paramètres planète via **ExoClock** / **NASA Exoplanet Archive** et téléchargement des courbes TESS / Kepler via **lightkurve** (MAST). Dépendances ajoutées à `requirements.txt` : `batman-package>=2.4.9`, `exotethys>=1.0.0`, `lightkurve>=2.4.0` (ainsi que `wotan>=1.9` déjà présent). `ultranest` est déjà fourni au profil principal et au profil optionnel.
+- **Workflow ExTTV natif** (panneau droit de l'onglet *🔭 Photométrie Exoplanètes*, à côté de HOPS) : ré-implémentation en Python natif de la chaîne **batman + ultranest + ExoTETHyS** avec récupération des paramètres planète via **ExoClock** / **NASA Exoplanet Archive** et téléchargement des courbes TESS / Kepler via **lightkurve** (MAST). Dépendances ajoutées à `requirements.txt` : `batman-package>=2.4.9`, `exotethys>=1.0.0`, `lightkurve>=2.4.0` (ainsi que `wotan>=1.9` déjà présent). `ultranest` est déjà fourni au profil principal et au profil optionnel.
 - **Nouveau profil de distribution `photometrie_exoplanetes`** : *Accueil + Photométrie Exoplanètes uniquement* (HOPS + workflow batman/ultranest/ExoTETHyS), **sans** onglet *Réduction CCD* ni `ccdproc`/`reproject`/`astroscrappy`/`astride`/`phoebe`. Voir **§10 Méthode 1** ci-dessous, et `construire_distribution.bat` (option **8**).
 - **Prospector/FSPS** : la voie Windows native a été retirée ; le flux recommandé et supporté est désormais `Installation_fsps\prospector.bat` (WSL).
 - **Installateurs supprimés** : `INSTALLER_PROSPECTOR_COMPLET_WINDOWS.bat` et `INSTALLER_PROSPECTOR_COMPLET_WINDOWS.ps1`.
@@ -193,16 +193,16 @@ Pour le **dépôt de développement** (toutes les dépendances, y compris lignes
    - Les bibliothèques astronomiques (astropy, photutils, astroquery, **ccdproc**, **reproject**)
    - Les outils de calcul scientifique (numpy, scipy, pandas)
    - **reproject** : nécessaire pour l’alignement WCS des images en réduction (reprojection sur une grille commune)
-   - **batman-package** : modèle de transit utilisé par le **workflow ExoPlanetPie natif** (panneau droit de l’onglet *Photométrie Exoplanètes*, à côté de HOPS) ; voir `core/exoplanetpie_pipeline.py` et le *Manuel utilisateur* §4
+   - **batman-package** : modèle de transit utilisé par le **workflow ExTTV natif** (panneau droit de l’onglet *Photométrie Exoplanètes*, à côté de HOPS) ; voir `core/exttv_pipeline.py` et le *Manuel utilisateur* §4
    - **exotethys**, **h5py**, **click** : limb darkening / modules associés. **ExoTETHyS** alimente le workflow natif (modèles stellaires Phoenix/Stagger/Atlas, chaîne de repli automatique)
-   - **specutils**, **lightkurve** : spectroscopie et séries temporelles. **lightkurve** sert également au téléchargement TESS / Kepler (MAST) dans le workflow ExoPlanetPie natif
+   - **specutils**, **lightkurve** : spectroscopie et séries temporelles. **lightkurve** sert également au téléchargement TESS / Kepler (MAST) dans le workflow ExTTV natif
    - **stdpipe**, **synphot** : pipelines photométriques / SED
    - **sncosmo**, **iminuit** : ajustement SN Ia (SALT2/SALT3) dans l’onglet **Photométrie Transitoires**
    - **ezpadova** (dépôt Git, ligne `git+https://github.com/mfouesneau/ezpadova` dans le fichier) : isochrones PARSEC pour l’analyse d’amas
    - Les bibliothèques pour l'extraction de catalogues (requests pour MPC, TESS EBS, Exoplanet.eu)
    - **exoclock** : catalogue et outils **ExoClock** (HOPS, éphémérides de nuit ; repli si HTTP `planets_json` indisponible) — présent aussi dans **`requirements_install_core.txt`**
-   - Les outils d'analyse (emcee, statsmodels, pylightcurve, **wotan** : détrendage optionnel des segments de transit dans le viewer d’affinage Tc / TTV et dans le workflow ExoPlanetPie natif)
-   - Les outils optionnels ou avancés (phoebe, rebound, **ultranest** : nested sampling utilisé conjointement par le simulateur N-body TTV et par le workflow ExoPlanetPie natif ; souvent installés via **`requirements_install_optionnels.txt`**)
+   - Les outils d'analyse (emcee, statsmodels, pylightcurve, **wotan** : détrendage optionnel des segments de transit dans le viewer d’affinage Tc / TTV et dans le workflow ExTTV natif)
+   - Les outils optionnels ou avancés (phoebe, rebound, **ultranest** : nested sampling utilisé conjointement par le simulateur N-body TTV et par le workflow ExTTV natif ; souvent installés via **`requirements_install_optionnels.txt`**)
 
    **Note** : Les packages **ezpadova** (isochrones PARSEC pour l'onglet Analyse d'amas) et **Prospector** ne sont pas sur PyPI ; ils doivent être installés séparément depuis GitHub (voir section 5).
 
@@ -231,8 +231,8 @@ pip install reportlab>=3.6.0
 pip install pylightcurve>=4.0.0
 pip install wotan>=1.9
 pip install statsmodels>=0.13.0
-pip install batman-package>=2.4.9   # workflow ExoPlanetPie natif (panneau droit Photométrie Exoplanètes)
-pip install ultranest>=0.7.0        # nested sampling pour TTV et workflow ExoPlanetPie natif
+pip install batman-package>=2.4.9   # workflow ExTTV natif (panneau droit Photométrie Exoplanètes)
+pip install ultranest>=0.7.0        # nested sampling pour TTV et workflow ExTTV natif
 pip install exotethys>=1.0.0        # coefficients de limb-darkening (Phoenix/Stagger/Atlas)
 pip install lightkurve>=2.4.0       # téléchargement courbes TESS / Kepler via MAST
 ```
@@ -263,8 +263,8 @@ Le fichier **`requirements_install_optionnels.txt`** regroupe notamment :
 | Paquet / thème | Usage NPOAP |
 |----------------|-------------|
 | **phoebe** | Onglet *Étoiles binaires* |
-| **rebound**, **ultranest** | N-body, TTV, workflow ExoPlanetPie natif |
-| **batman-package** | Modèle de transit (ExoPlanetPie natif) |
+| **rebound**, **ultranest** | N-body, TTV, workflow ExTTV natif |
+| **batman-package** | Modèle de transit (ExTTV natif) |
 | **sora-astro** | Déjà dans le cœur ; réinstallé si besoin |
 | **sncosmo**, **iminuit** | SN Ia (transitoires) |
 | **stdpipe**, **scikit-learn**, **celerite2** | Pipeline transitoires / GP |
@@ -932,20 +932,20 @@ NPOAP utilise de nombreuses bibliothèques et outils open-source de la communaut
   - Licence MIT
 
 - **batman-package** : Modèle de transit analytique de Mandel & Agol (https://github.com/lkreidberg/batman)
-  - Auteur : **Laura Kreidberg** ; utilisé dans le **workflow ExoPlanetPie natif** (panneau droit de l'onglet *Photométrie Exoplanètes*) pour générer les modèles de transit ajustés par **ultranest**
+  - Auteur : **Laura Kreidberg** ; utilisé dans le **workflow ExTTV natif** (panneau droit de l'onglet *Photométrie Exoplanètes*) pour générer les modèles de transit ajustés par **ultranest**
   - Citation : Kreidberg (2015), *PASP*, 127, 1161 ; DOI [10.1086/683602](https://doi.org/10.1086/683602)
 
 - **ExoTETHyS** : coefficients d'assombrissement du limbe stellaire (https://github.com/ucl-exoplanets/ExoTETHyS)
-  - Utilisé dans le **workflow ExoPlanetPie natif** pour le calcul des LDC (loi Claret-4) avec chaîne de repli automatique entre **Phoenix_2018**, **Stagger_2018**, **Atlas_2000** et autres grilles
+  - Utilisé dans le **workflow ExTTV natif** pour le calcul des LDC (loi Claret-4) avec chaîne de repli automatique entre **Phoenix_2018**, **Stagger_2018**, **Atlas_2000** et autres grilles
   - Citation : Morello et al. (2020), *AJ*, 159, 75 ; DOI [10.3847/1538-3881/ab63dc](https://doi.org/10.3847/1538-3881/ab63dc)
 
 - **lightkurve** : Bibliothèque Python pour les courbes TESS / Kepler / K2 via MAST (https://lightkurve.github.io/lightkurve/)
-  - Utilisée dans le **workflow ExoPlanetPie natif** pour la recherche et le téléchargement des séries TESS / Kepler depuis le **MAST** (filtrage des cadences par quality mask, export CSV vers `output/exoplanetpie/1_RawFiles/`)
+  - Utilisée dans le **workflow ExTTV natif** pour la recherche et le téléchargement des séries TESS / Kepler depuis le **MAST** (filtrage des cadences par quality mask, export CSV vers `output/exttv/1_RawFiles/`)
   - Développée par la communauté Kepler/TESS GO Office (NASA Ames / STScI)
 
 - **wotan (Wōtan)** : détrendage de courbes de lumière (https://github.com/hippke/wotan)
   - Utilisé en option pour préparer le segment autour d’un transit avant l’ajustement trapézoïdal du Tc (masque transit basé sur Tc et T14) ; voir *Manuel utilisateur*, Analyse de données §7.1
-  - Utilisé également dans le **workflow ExoPlanetPie natif** (étape de normalisation / détrendage avant l’ajustement bayésien batman + ultranest)
+  - Utilisé également dans le **workflow ExTTV natif** (étape de normalisation / détrendage avant l’ajustement bayésien batman + ultranest)
   - Citation : Hippke et al. (2019), *AJ*, 158, 143
 
 - **Pillow (PIL)** : Bibliothèque de traitement d'images (https://python-pillow.org/)
@@ -966,7 +966,7 @@ NPOAP utilise de nombreuses bibliothèques et outils open-source de la communaut
   - Permet de modéliser les interactions gravitationnelles entre planètes
 
 - **ultranest** : Bibliothèque d'échantillonnage bayésien avec nested sampling (https://johannesbuchner.github.io/UltraNest/)
-  - Utilisée pour le fitting bayésien des modèles N-body aux observations TTV **et** pour l'ajustement bayésien des transits dans le workflow ExoPlanetPie natif
+  - Utilisée pour le fitting bayésien des modèles N-body aux observations TTV **et** pour l'ajustement bayésien des transits dans le workflow ExTTV natif
   - Alternative robuste aux méthodes MCMC pour l'estimation de paramètres
   - Citation : Buchner (2021), *JOSS*, 6 (60), 3001 ; algorithme **MLFriends** (Buchner 2014, 2019)
 

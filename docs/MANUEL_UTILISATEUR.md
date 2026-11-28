@@ -2,7 +2,7 @@
 
 **NPOAP - Nouvelle Plateforme d'Observation et d'Analyse Photométrique**
 
-Version 1.0 — *compléments avril–mai 2026 : **Coefficient médian**, photométrie transitoires / astéroïdes, réduction (SNR fit), **gain caméra (PTC)** dans `config.json`, **Occultations** (SORA), Prospector/FSPS via WSL, **ExoPlanetPie natif**, **Étoiles Variables** (VSX / AAVSO) ; **mai 2026** : onglet **🔭 Contrôle NINA** (API HTTP v2 : connexion, slew, capture test, séquence multi-cibles / multi-filtres depuis les cases ☑ de l’onglet *Observation de la nuit*) ; catalogue **ExoClock** pour les éphémérides (HTTP `planets_json` + module **`exoclock`**) ; export JSON NINA depuis l’onglet nuit ; **HOPS** (libellé planète, autres planètes ExoClock dans le FOV).*
+Version 1.0 — *compléments avril–mai 2026 : **Coefficient médian**, photométrie transitoires / astéroïdes, réduction (SNR fit), **gain caméra (PTC)** dans `config.json`, **Occultations** (SORA), Prospector/FSPS via WSL, **ExTTV natif**, **Étoiles Variables** (VSX / AAVSO) ; **mai 2026** : onglet **🔭 Contrôle NINA** (API HTTP v2 : connexion, slew, capture test, séquence multi-cibles / multi-filtres depuis les cases ☑ de l’onglet *Observation de la nuit*) ; catalogue **ExoClock** pour les éphémérides (HTTP `planets_json` + module **`exoclock`**) ; export JSON NINA depuis l’onglet nuit ; **HOPS** (libellé planète, autres planètes ExoClock dans le FOV).*
 
 **Responsable HOPS-modified** : J.P Vignes  
 **Contact** : jeanpascal.vignes@gmail.com
@@ -12,7 +12,7 @@ Version 1.0 — *compléments avril–mai 2026 : **Coefficient médian**, photom
 ## Mises à jour depuis hier 08:00
 
 - **Onglet *⭐ Etoiles* — sous-onglet 🌟 Étoiles Variables** : photométrie différentielle sur séries FITS astrométriées — requête **VSX** (VizieR) sur le champ, surimpression des variables, sélection **T1 + comparateurs Gaia** (cône 45′, |G − G_T1| ≤ 2,5), photométrie par ouvertures, courbes temps / phase et export **CSV AAVSO Extended File Format**. Inclus dans la distribution **`binary_stars`** (option **4** de `construire_distribution.bat`). Voir [§10](#10-photométrie-détoiles-variables).
-- **Onglet *🔭 Photométrie Exoplanètes* — workflow ExoPlanetPie natif (panneau droit)** : le panneau de droite, à côté de HOPS, embarque désormais une réimplémentation Python native de la chaîne **batman + ultranest + ExoTETHyS** (catalogues ExoClock & NASA Exoplanet Archive, téléchargement TESS / Kepler via **lightkurve / MAST**, slicing en cycles, ajustement bayésien, détrendage **wotan**, analyse TTV). Sorties dans `output/exoplanetpie/`. Cette intégration remplace l’ancien volet « Analyse de Données » (A→E) à droite de HOPS. Voir [§4.8](#48-workflow-exoplanetpie-natif).
+- **Onglet *🔭 Photométrie Exoplanètes* — workflow ExTTV natif (panneau droit)** : le panneau de droite, à côté de HOPS, embarque désormais une réimplémentation Python native de la chaîne **batman + ultranest + ExoTETHyS** (catalogues ExoClock & NASA Exoplanet Archive, téléchargement TESS / Kepler via **lightkurve / MAST**, slicing en cycles, ajustement bayésien, détrendage **wotan**, analyse TTV). Sorties dans `output/exttv/`. Cette intégration remplace l’ancien volet « Analyse de Données » (A→E) à droite de HOPS. Voir [§4.8](#48-workflow-exttv-natif).
 - **Nouveau profil de distribution** `photometrie_exoplanetes` : *Accueil + Photométrie Exoplanètes uniquement*. Construit via `construire_distribution.bat` → option **8**. Voir le [Manuel d'installation §10](MANUEL_INSTALLATION.md#10-lancement-de-lapplication).
 - **HOPS — Photometry (plate solve)** : le texte rouge à côté de la flèche indique le **nom de la planète** (priorité au champ **planet** du journal HOPS, sinon résolution **ExoClock** aux coordonnées **target_ra_dec**). D’autres planètes du **catalogue ExoClock** dont l’étoile hôte est dans le **disque image** (centre détecteur, rayon jusqu’aux coins) sont marquées par des **cercles cyan en pointillés** et un libellé ; la planète **principale** de la session n’y est pas répétée.
 - **HOPS — Data & Target** : après résolution SIMBAD, **Target Name** affiche le nom principal retourné (`nearest.name`), **sans** les mentions « Host of: … » parfois présentes dans les notes SIMBAD.
@@ -72,7 +72,7 @@ L'interface principale contient plusieurs onglets dans un notebook :
 
 - **🏠 Accueil** : Configuration de base et calculateur d'échelle de pixel
 - **🛠️ Réduction de Données** : Traitement des images brutes = calibration et plate-solving
-- **🔭 Photométrie Exoplanètes** : Chaîne **HOPS** intégrée (panneau gauche : réduction → photométrie → ajustement transit) **et** workflow **ExoPlanetPie natif** (panneau droit : **batman + ultranest + ExoTETHyS**, données ExoClock / NASA Exoplanet Archive, courbes TESS/Kepler via **lightkurve**, ajustement bayésien, TTV) — voir [§4.8](#48-workflow-exoplanetpie-natif)
+- **🔭 Photométrie Exoplanètes** : Chaîne **HOPS** intégrée (panneau gauche : réduction → photométrie → ajustement transit) **et** workflow **ExTTV natif** (panneau droit : **batman + ultranest + ExoTETHyS**, données ExoClock / NASA Exoplanet Archive, courbes TESS/Kepler via **lightkurve**, ajustement bayésien, TTV) — voir [§4.8](#48-workflow-exttv-natif)
 - **🛰️ Photométrie Astéroïdes** : Photométrie et astrométrie d'astéroïdes
 - **💥 Photométrie Transitoires** : Analyse d'événements transitoires
 - **📈 Analyse de Données** : Outils d'analyse avancés (périodogrammes, TTV, N-body)
@@ -407,9 +407,9 @@ Dans l’onglet **Réduction de Données**, le panneau **Coefficients de transfo
 Ce chapitre décrit l'onglet **Photométrie Exoplanètes** de NPOAP. L'onglet est désormais organisé en **deux panneaux** :
 
 - **Panneau gauche — HOPS** (HOlomon Photometric Software, v3.3.x) : pipeline photométrique complet (réduction → alignement → photométrie d'ouverture → ajustement de transit) sur vos images FITS locales.
-- **Panneau droit — Workflow ExoPlanetPie natif** (batman + ultranest + ExoTETHyS) : analyse de transits à partir de **courbes TESS / Kepler** téléchargées via **MAST** (`lightkurve`) ou de **lightcurves CSV** locales, avec récupération automatique des paramètres planète via **ExoClock** / **NASA Exoplanet Archive** et ajustement bayésien — voir [§4.8](#48-workflow-exoplanetpie-natif).
+- **Panneau droit — Workflow ExTTV natif** (batman + ultranest + ExoTETHyS) : analyse de transits à partir de **courbes TESS / Kepler** téléchargées via **MAST** (`lightkurve`) ou de **lightcurves CSV** locales, avec récupération automatique des paramètres planète via **ExoClock** / **NASA Exoplanet Archive** et ajustement bayésien — voir [§4.8](#48-workflow-exttv-natif).
 
-Ce chapitre commence par un **résumé** du manuel utilisateur officiel HOPS (document *hops33_manual_en.pdf*, v3.3.3) puis détaille les **spécificités NPOAP** (intégration HOPS, extensions et dépannage), avant de présenter le workflow ExoPlanetPie natif.
+Ce chapitre commence par un **résumé** du manuel utilisateur officiel HOPS (document *hops33_manual_en.pdf*, v3.3.3) puis détaille les **spécificités NPOAP** (intégration HOPS, extensions et dépannage), avant de présenter le workflow ExTTV natif.
 
 ### 4.1 Résumé du manuel officiel HOPS (référence ExoWorlds Spies)
 
@@ -504,10 +504,10 @@ Les filtres `Gaia G`, `Gaia BP`, `Gaia RP` sont disponibles dans la liste.
 
 Ce fallback permet de terminer le traitement, mais la solution la plus fidèle reste d'installer les passbands Gaia personnalisés (voir `MANUEL_INSTALLATION.md`).
 
-<a id="48-workflow-exoplanetpie-natif"></a>
-### 4.8 Workflow ExoPlanetPie natif (panneau droit)
+<a id="48-workflow-exttv-natif"></a>
+### 4.8 Workflow ExTTV natif (panneau droit)
 
-Le **panneau droit** de l’onglet *Photométrie Exoplanètes* embarque une réimplémentation Python **native** de la chaîne ExoPlanetPie. Ce panneau, intitulé **« Workflow ExoPlanetPie natif (batman · ultranest · ExoTETHyS) »**, est entièrement intégré à NPOAP : aucun exécutable externe, aucun dossier protégé n’est nécessaire — les sorties sont écrites dans `output/exoplanetpie/` à la racine de votre installation NPOAP.
+Le **panneau droit** de l’onglet *Photométrie Exoplanètes* embarque une réimplémentation Python **native** de la chaîne ExTTV. Ce panneau, intitulé **« Workflow ExTTV natif (batman · ultranest · ExoTETHyS) »**, est entièrement intégré à NPOAP : aucun exécutable externe, aucun dossier protégé n’est nécessaire — les sorties sont écrites dans `output/exttv/` à la racine de votre installation NPOAP.
 
 #### 4.8.1 Vue d’ensemble
 
@@ -539,10 +539,10 @@ Si le couple filtre × modèle stellaire échoue à produire des LDC (cible hors
 
 #### 4.8.3 Sorties et arborescence
 
-Les fichiers générés sont organisés dans le répertoire `output/exoplanetpie/` :
+Les fichiers générés sont organisés dans le répertoire `output/exttv/` :
 
 ```
-output/exoplanetpie/
+output/exttv/
 ├── 1_RawFiles/<planète>/                  ← CSV téléchargés depuis MAST (bruts)
 │   └── <tic_id>_<sector>_<index>.csv
 ├── 2_MidtimesFiles/<lc_id>/               ← découpe en cycles
@@ -562,20 +562,20 @@ Toutes ces sorties peuvent être réimportées dans le workflow (bouton **Charge
 
 - **Cible inconnue d’ExoClock** : si la planète est absente du catalogue **`planets_json`**, le workflow bascule sur la **NASA Exoplanet Archive** (table `pscomppars`, requête TAP). Vérifiez le nom de la planète (sensible aux espaces et tirets, ex. `TOI-216.01` vs `TOI-216 01`).
 - **Téléchargement long** : la première recherche `lightkurve.search_lightcurve(...)` peut prendre plusieurs minutes selon le secteur TESS et la charge du MAST. Les téléchargements sont mis en cache localement par `lightkurve` (`%USERPROFILE%\.lightkurve\cache`).
-- **Ajustement bayésien long** : `ultranest` avec 200 *live points* converge typiquement en **3–20 min** par cycle selon la durée du transit et le bruit. Pour des tests rapides, réduire **temporairement** à 50 *live points* dans `core/exoplanetpie_pipeline.py` (paramètre `n_live` de `fit_transit_batman_ultranest`).
+- **Ajustement bayésien long** : `ultranest` avec 200 *live points* converge typiquement en **3–20 min** par cycle selon la durée du transit et le bruit. Pour des tests rapides, réduire **temporairement** à 50 *live points* dans `core/exttv_pipeline.py` (paramètre `n_live` de `fit_transit_batman_ultranest`).
 - **Métallicité incertaine** : la valeur **[Fe/H]** parsée depuis ExoClock est sanitisée avant ExoTETHyS (`_feh_from_exoclock_record` + clippage). Si vous observez un *WARNING* `metallicity is out of the range`, la chaîne de repli stellaire prendra automatiquement le relais.
 - **Warning *I/O operation on closed file*** : ce traceback bénin peut apparaître pendant le téléchargement `lightkurve` sous Windows ; NPOAP intercepte ces messages au niveau du logging (`utils/logging_handler._SafeStreamHandler`). Le téléchargement aboutit normalement.
 
 #### 4.8.5 Lien avec l’onglet Analyse de Données
 
-Le workflow ExoPlanetPie natif **remplace** l’ancien volet d’analyse (« A. Catalogues MAST … E. Simulation N-body ») qui occupait précédemment ce panneau droit. Les fonctionnalités déplacées vers l’onglet **📈 [Analyse de Données](#7-analyse-de-données)** restent disponibles :
+Le workflow ExTTV natif **remplace** l’ancien volet d’analyse (« A. Catalogues MAST … E. Simulation N-body ») qui occupait précédemment ce panneau droit. Les fonctionnalités déplacées vers l’onglet **📈 [Analyse de Données](#7-analyse-de-données)** restent disponibles :
 
 - **Détermination de période** ([§7.1](#71-sous-onglet-a--détermination-période))
 - **Recherche & analyse TTV** approfondie ([§7.2](#72-sous-onglet-b--recherche--analyse-ttv))
 - **Analyse système multiple** ([§7.3](#73-sous-onglet-c--analyse-système-multiple))
 - **Simulation N-body** ([§7.4](#74-sous-onglet-d--simulation-n-body))
 
-Les fichiers `midtimes.csv` produits par le workflow ExoPlanetPie natif sont **directement chargeables** dans le sous-onglet TTV de l’onglet *Analyse de Données*.
+Les fichiers `midtimes.csv` produits par le workflow ExTTV natif sont **directement chargeables** dans le sous-onglet TTV de l’onglet *Analyse de Données*.
 
 #### 4.8.6 Dépendances pip
 
