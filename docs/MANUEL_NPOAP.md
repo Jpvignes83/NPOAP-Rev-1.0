@@ -199,14 +199,54 @@ Fichiers & Calibration ; Astrométrie ; Post-traitement ; Qualité ; Visualisati
 - Oublier `reproject` → bouton alignement inopérant.
 - Gain PTC non sauvé → incohérence SNR aval.
 
-### 6.2 Détection SPDE — workflow
+### 6.2 Détection SPDE
 
-1. Sélectionner les FITS (idéalement calibrés / WCS).
-2. Calibration optionnelle si besoin.
-3. Régler paramètres **SPDE** puis **LCA**.
-4. Lancer détection ; contrôler la liste de sources.
+**Module** : `gui_qt/source_detection_tab.py` — pipeline `core/spde_pipeline.py` + `core/lca_analysis.py`.  
+Référence : *Dai et al. (2023)*, RAA 23:055011 (*Synchronous Photometry Data Extraction*).
 
-**Piège** : paramètres trop agressifs → fausses détections sur fond bruité.
+#### À quoi ça sert
+
+**SPDE** extrait **automatiquement** des courbes de lumière pour **toutes les étoiles détectées** dans une **série temporelle** d’images (plein champ), sans choisir manuellement T1 / comparateurs comme dans HOPS ou les onglets photométrie ciblée. Enchaînement interne typique :
+
+1. Classification / tri des images
+2. Pré-traitement (calibration si demandée)
+3. Choix d’une image de référence (qualité)
+4. Appariement des étoiles entre poses (triangles de repères)
+5. Photométrie d’ouverture à anneau pour chaque source
+
+**LCA** (*Light Curve Analysis*) enchaîne ensuite : analyse des courbes SPDE, séparation variables / constantes (seuil de variation), recherche de périodicité, classification et rapport — utile pour un **criblage** de variables dans le champ.
+
+Ce n’est **pas** un substitut à HOPS (transits exoplanètes guidés) ni à STDPipe (transitoires par soustraction d’images) : c’est une chaîne **multi-étoiles / multi-époques** orientée survey de champ.
+
+#### Quand l’utiliser
+
+- Série FITS d’un **même champ** (même pointage, idéalement calibrée) pour produire un lot de courbes d’un coup.
+- Recherche exploratoire d’**étoiles variables** ou d’objets variables candidats dans le FOV (avec LCA).
+- Après **CCDProc** (calibration ± WCS), avant un suivi plus ciblé (Étoiles Variables / HOPS) sur les meilleurs candidats.
+
+**Moins adapté si** : une seule image ; cible unique déjà connue (préférer HOPS / photométrie astéroïdes / variables VSX) ; besoin d’une soustraction science−référence (→ Transitoires / STDPipe).
+
+#### Workflow
+
+**Prérequis** : `photutils` (et `ccdproc` pour la calib intégrée) ; dossier de FITS d’une série temporelle ; idéalement images déjà calibrées via CCDProc.
+
+1. Sélectionner le **dossier FITS**.
+2. Activer la **calibration optionnelle** seulement si les frames ne sont pas déjà réduites.
+3. Régler les paramètres **SPDE** (σ, FWHM, seuil de détection, nombre d’étoiles brillantes pour le matching).
+4. Régler **LCA** (seuil de variation, amplitude / périodes min–max).
+5. Lancer la détection ; contrôler la liste de sources, les courbes et le rapport / classifications.
+
+**Entrées** : série FITS (même champ).  
+**Sorties** : table de sources, courbes de lumière, classifications LCA, rapport.
+
+**Enchaînement** : CCDProc → **Détection SPDE** → (candidats) Étoiles Variables ou analyse manuelle.
+
+**Pièges**
+
+- Paramètres trop agressifs → fausses détections sur fond bruité.
+- Champ ou rotation trop variable entre poses → échec du matching triangles.
+- Mélanger plusieurs champs / filtres dans le même dossier.
+- Attendre un fit de transit exoplanète : ce n’est pas le rôle de SPDE (passer par HOPS / ExoPlanetPie).
 
 ---
 
