@@ -17,11 +17,14 @@ Entrée : CSV ``time, flux[, flux_err]`` (BJD) ou arrays ; option lightkurve Kep
 
 from __future__ import annotations
 
+import logging
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence, Tuple, Union
 
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 # Constantes astrophysiques (SI / unités usuelles)
 C_MS = 299_792_458.0
