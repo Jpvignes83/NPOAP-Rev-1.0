@@ -923,7 +923,7 @@ class NightCatalogEngine:
 
     def _fetch_exoclock_catalog_records(self) -> List[dict]:
         try:
-            from core.exoplanetpie_pipeline import fetch_exoclock_planets_catalog
+            from core.exttv_pipeline import fetch_exoclock_planets_catalog
 
             catalog = fetch_exoclock_planets_catalog()
             return [v for v in catalog.values() if isinstance(v, dict)]

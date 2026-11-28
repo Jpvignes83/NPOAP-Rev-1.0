@@ -23,8 +23,8 @@ phoebe>=2.4.22,<2.5
 rebound>=4.0
 ultranest>=4.0
 
-# === Workflow ExoPlanetPie natif (onglet Photométrie Exoplanètes — batman + ultranest + ExoTETHyS) ===
-# batman-package : modèle de transit (core/exoplanetpie_pipeline.py).
+# === Workflow ExTTV natif (onglet Photométrie Exoplanètes — batman + ultranest + ExoTETHyS) ===
+# batman-package : modèle de transit (core/exttv_pipeline.py).
 # ultranest est déjà fourni juste au-dessus ; exotethys / exoclock / lightkurve sont dans le profil principal.
 batman-package>=2.4.9
 

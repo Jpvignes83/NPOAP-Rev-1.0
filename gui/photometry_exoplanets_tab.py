@@ -81,7 +81,7 @@ def _read_csv_robust(file_path):
 from core.photometry_pipeline import PhotometryPipeline
 from gui.manual_help import (
     add_manual_help_header,
-    open_exoplanetpie_quickstart,
+    open_exttv_quickstart,
     open_user_manual_chapter,
 )
 import config
@@ -89,14 +89,14 @@ import config
 # --- NOUVEAU : On utilise UNIQUEMENT le visualiseur complet ---
 from gui.lightcurve_fitting import LightcurveFitting
 
-# --- Workflow ExoPlanetPie (panneau droit à côté de HOPS ; backend core/exoplanetpie_pipeline.py) ---
+# --- Workflow ExTTV (panneau droit à côté de HOPS ; backend core/exttv_pipeline.py) ---
 import matplotlib
 
 matplotlib.use("Agg", force=False)
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 from matplotlib.figure import Figure
 
-from core.exoplanetpie_pipeline import (
+from core.exttv_pipeline import (
     SUPPORTED_FILTERS,
     PlanetParams,
     TransitFitResult,
@@ -120,10 +120,10 @@ logger = logging.getLogger(__name__)
 
 
 # ────────────────────────────────────────────────────────────────────────────
-# Dossiers de travail (équivalent ExoPlanetPie.ini)
+# Dossiers de travail (équivalent ExTTV.ini)
 # ────────────────────────────────────────────────────────────────────────────
 def default_work_root() -> Path:
-    base = Path(config.OUTPUT_DIR) / "exoplanetpie"
+    base = Path(config.OUTPUT_DIR) / "exttv"
     base.mkdir(parents=True, exist_ok=True)
     return base
 
@@ -171,8 +171,8 @@ def _read_lightcurve_csv(path: Path) -> Dict[str, np.ndarray]:
 # ────────────────────────────────────────────────────────────────────────────
 # Onglet principal
 # ────────────────────────────────────────────────────────────────────────────
-class ExoplanetPieWorkflowTab(ttk.Frame):
-    """Panneau droit de « Photométrie Exoplanètes » : workflow ExoPlanetPie natif (à côté de HOPS)."""
+class ExTTVWorkflowTab(ttk.Frame):
+    """Panneau droit de « Photométrie Exoplanètes » : workflow ExTTV natif (à côté de HOPS)."""
 
     def __init__(self, parent, *, show_manual_help: bool = False):
         super().__init__(parent, padding=0)
@@ -180,27 +180,27 @@ class ExoplanetPieWorkflowTab(ttk.Frame):
         if show_manual_help:
             add_manual_help_header(self, "4-photométrie-exoplanètes")
 
-        # Barre d'aide propre au workflow ExoPlanetPie : raccourci vers le mode
-        # d'emploi rapide (docs/EXOPLANETPIE_MODE_EMPLOI.md) et vers la section
+        # Barre d'aide propre au workflow ExTTV : raccourci vers le mode
+        # d'emploi rapide (docs/EXTTV_MODE_EMPLOI.md) et vers la section
         # détaillée §4.8 du manuel utilisateur.
         help_bar = ttk.Frame(self)
         help_bar.pack(side=tk.TOP, fill=tk.X, padx=4, pady=(2, 4))
         ttk.Label(
             help_bar,
-            text="Workflow ExoPlanetPie natif — batman + ultranest + ExoTETHyS",
+            text="Workflow ExTTV natif — batman + ultranest + ExoTETHyS",
             font=("Arial", 9, "italic"),
             foreground="gray30",
         ).pack(side=tk.LEFT, padx=4)
         ttk.Button(
             help_bar,
             text="📖 Mode d'emploi rapide",
-            command=lambda: open_exoplanetpie_quickstart(self.winfo_toplevel()),
+            command=lambda: open_exttv_quickstart(self.winfo_toplevel()),
         ).pack(side=tk.RIGHT, padx=(4, 2))
         ttk.Button(
             help_bar,
             text="Manuel §4.8…",
             command=lambda: open_user_manual_chapter(
-                "48-workflow-exoplanetpie-natif", self.winfo_toplevel()
+                "48-workflow-exttv-natif", self.winfo_toplevel()
             ),
         ).pack(side=tk.RIGHT, padx=2)
 
@@ -218,7 +218,7 @@ class ExoplanetPieWorkflowTab(ttk.Frame):
         diag = diagnostics()
         if not all(diag.values()):
             missing = [k for k, ok in diag.items() if not ok]
-            logger.warning("ExoPlanetPie workflow : dépendances manquantes -> %s", missing)
+            logger.warning("ExTTV workflow : dépendances manquantes -> %s", missing)
 
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
@@ -940,7 +940,7 @@ class ExoplanetPieWorkflowTab(ttk.Frame):
             row,
             text="Aide (manuel)…",
             command=lambda: open_user_manual_chapter(
-                "48-workflow-exoplanetpie-natif", self.winfo_toplevel()
+                "48-workflow-exttv-natif", self.winfo_toplevel()
             ),
         ).pack(side="right", padx=4)
 
@@ -1078,7 +1078,7 @@ class ExoplanetPieWorkflowTab(ttk.Frame):
 
 class PhotometryExoplanetsTab(ttk.Frame):
     """
-    Onglet photométrie exoplanètes : HOPS modifié (gauche) et workflow ExoPlanetPie natif (droite).
+    Onglet photométrie exoplanètes : HOPS modifié (gauche) et workflow ExTTV natif (droite).
     """
 
     def __init__(self, parent, base_dir=None):
@@ -1156,27 +1156,27 @@ class PhotometryExoplanetsTab(ttk.Frame):
         self.progress_bar = ttk.Progressbar(hops_frame, variable=self.progress_var, maximum=100)
         self.lbl_progress = ttk.Label(hops_frame, text="En attente...", font=("Arial", 8))
 
-        # Panneau droit : même onglet que HOPS — workflow ExoPlanetPie natif (A … H), dans un cadre dédié.
+        # Panneau droit : même onglet que HOPS — workflow ExTTV natif (A … H), dans un cadre dédié.
         workflow_outer = ttk.LabelFrame(
             right_frame,
-            text="Workflow ExoPlanetPie natif (batman · ultranest · ExoTETHyS)",
+            text="Workflow ExTTV natif (batman · ultranest · ExoTETHyS)",
             padding=4,
         )
         workflow_outer.pack(fill=tk.BOTH, expand=True, padx=(2, 4), pady=4)
         analysis_host = ttk.Frame(workflow_outer)
         analysis_host.pack(fill=tk.BOTH, expand=True)
         try:
-            self.data_analysis_tab = ExoplanetPieWorkflowTab(analysis_host, show_manual_help=False)
+            self.data_analysis_tab = ExTTVWorkflowTab(analysis_host, show_manual_help=False)
         except Exception as e:
             logging.error(
-                "Intégration ExoPlanetPie workflow dans Photométrie Exoplanètes impossible: %s",
+                "Intégration ExTTV workflow dans Photométrie Exoplanètes impossible: %s",
                 e,
                 exc_info=True,
             )
             self.data_analysis_tab = None
             ttk.Label(
                 analysis_host,
-                text=f"ExoPlanetPie workflow indisponible :\n{e}",
+                text=f"ExTTV workflow indisponible :\n{e}",
                 foreground="red",
                 wraplength=420,
                 justify="left",

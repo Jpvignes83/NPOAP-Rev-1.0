@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.exoplanetpie_pipeline import TransitFitResult
+from core.exttv_pipeline import TransitFitResult
 from gui_qt.theme import (
     BG,
     accent_pen,

@@ -22,9 +22,9 @@ def user_manual_path() -> Path:
     return _repo_root() / "docs" / "MANUEL_UTILISATEUR.md"
 
 
-def exoplanetpie_quickstart_path() -> Path:
-    """Chemin du mode d'emploi rapide ExoPlanetPie embarqué avec la distribution."""
-    return _repo_root() / "docs" / "EXOPLANETPIE_MODE_EMPLOI.md"
+def exttv_quickstart_path() -> Path:
+    """Chemin du mode d'emploi rapide ExTTV embarqué avec la distribution."""
+    return _repo_root() / "docs" / "EXTTV_MODE_EMPLOI.md"
 
 
 # Fragments d’ancrage = cibles du sommaire du manuel (titres ## ou balise <a id="...">)
@@ -49,8 +49,8 @@ ANCHOR_LINE_MARKERS: dict[str, str] = {
     # Ancres supplémentaires (balises <a id="...">) dans la section « Vue d'ensemble »
     "onglet-catalogues": '<a id="onglet-catalogues"></a>',
     "analyse-amas-open-clusters": '<a id="analyse-amas-open-clusters"></a>',
-    # Workflow ExoPlanetPie natif (panneau droit de l'onglet Photométrie Exoplanètes)
-    "48-workflow-exoplanetpie-natif": '<a id="48-workflow-exoplanetpie-natif"></a>',
+    # Workflow ExTTV natif (panneau droit de l'onglet Photométrie Exoplanètes)
+    "48-workflow-exttv-natif": '<a id="48-workflow-exttv-natif"></a>',
 }
 
 
@@ -123,22 +123,22 @@ def _is_windows() -> bool:
     return sys.platform == "win32"
 
 
-def open_exoplanetpie_quickstart(parent: tk.Misc | None = None) -> None:
+def open_exttv_quickstart(parent: tk.Misc | None = None) -> None:
     """
-    Affiche une fenêtre avec le mode d'emploi pratique du workflow ExoPlanetPie
-    natif (``docs/EXOPLANETPIE_MODE_EMPLOI.md``).
+    Affiche une fenêtre avec le mode d'emploi pratique du workflow ExTTV
+    natif (``docs/EXTTV_MODE_EMPLOI.md``).
 
     Réutilise la même mise en forme que :func:`open_user_manual_chapter` :
     Toplevel + ``ScrolledText`` en lecture seule, taille 920×640, police
     monospace.
     """
-    path = exoplanetpie_quickstart_path()
+    path = exttv_quickstart_path()
     if not path.is_file():
         messagebox.showerror(
-            "Mode d'emploi ExoPlanetPie",
+            "Mode d'emploi ExTTV",
             f"Fichier introuvable :\n{path}\n\n"
             "Réinstallez la distribution ou restaurez "
-            "docs/EXOPLANETPIE_MODE_EMPLOI.md.",
+            "docs/EXTTV_MODE_EMPLOI.md.",
             parent=parent,
         )
         return
@@ -146,20 +146,20 @@ def open_exoplanetpie_quickstart(parent: tk.Misc | None = None) -> None:
         raw = path.read_text(encoding="utf-8", errors="replace")
     except OSError as e:
         messagebox.showerror(
-            "Mode d'emploi ExoPlanetPie",
+            "Mode d'emploi ExTTV",
             f"Lecture impossible :\n{e}",
             parent=parent,
         )
         return
 
     win = tk.Toplevel(parent)
-    win.title("NPOAP — Mode d'emploi ExoPlanetPie")
+    win.title("NPOAP — Mode d'emploi ExTTV")
     win.geometry("920x640")
     outer = ttk.Frame(win, padding=8)
     outer.pack(fill=tk.BOTH, expand=True)
     ttk.Label(
         outer,
-        text="docs/EXOPLANETPIE_MODE_EMPLOI.md",
+        text="docs/EXTTV_MODE_EMPLOI.md",
         font=("Arial", 8),
         foreground="gray",
     ).pack(anchor=tk.W)
