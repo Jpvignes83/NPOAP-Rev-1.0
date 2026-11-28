@@ -89,7 +89,7 @@ import config
 # --- NOUVEAU : On utilise UNIQUEMENT le visualiseur complet ---
 from gui.lightcurve_fitting import LightcurveFitting
 
-# --- Workflow ExoPlanetPie (panneau droit à côté de HOPS ; backend core/exoplanetpie_pipeline.py) ---
+# --- Workflow ExTTV (sous-onglet de Photométrie Exoplanètes ; backend core/exoplanetpie_pipeline.py) ---
 import matplotlib
 
 matplotlib.use("Agg", force=False)
@@ -115,6 +115,15 @@ from core.exoplanetpie_pipeline import (
     save_ttv_result,
     save_transit_segment,
     slice_transits,
+)
+from core.phase_curve_model import (
+    HAT_P_7_WELSH_2010,
+    PhaseCurveParams,
+    cubic_detrend_global,
+    model_grid,
+    normalize_at_phase,
+    orbital_phase,
+    phase_fold_bin,
 )
 logger = logging.getLogger(__name__)
 
@@ -171,8 +180,8 @@ def _read_lightcurve_csv(path: Path) -> Dict[str, np.ndarray]:
 # ────────────────────────────────────────────────────────────────────────────
 # Onglet principal
 # ────────────────────────────────────────────────────────────────────────────
-class ExoplanetPieWorkflowTab(ttk.Frame):
-    """Panneau droit de « Photométrie Exoplanètes » : workflow ExoPlanetPie natif (à côté de HOPS)."""
+class ExTTVWorkflowTab(ttk.Frame):
+    """Sous-onglet ExTTV de « Photométrie Exoplanètes » : notebook A→I (dont Phase Curve)."""
 
     def __init__(self, parent, *, show_manual_help: bool = False):
         super().__init__(parent, padding=0)
@@ -180,14 +189,12 @@ class ExoplanetPieWorkflowTab(ttk.Frame):
         if show_manual_help:
             add_manual_help_header(self, "4-photométrie-exoplanètes")
 
-        # Barre d'aide propre au workflow ExoPlanetPie : raccourci vers le mode
-        # d'emploi rapide (docs/EXOPLANETPIE_MODE_EMPLOI.md) et vers la section
-        # détaillée §4.8 du manuel utilisateur.
+        # Barre d'aide ExTTV (exploration des TTV) — mode d'emploi + §4.8.
         help_bar = ttk.Frame(self)
         help_bar.pack(side=tk.TOP, fill=tk.X, padx=4, pady=(2, 4))
         ttk.Label(
             help_bar,
-            text="Workflow ExoPlanetPie natif — batman + ultranest + ExoTETHyS",
+            text="ExTTV — exploration des TTV (batman · UltraNest · ExoTETHyS) · A→I",
             font=("Arial", 9, "italic"),
             foreground="gray30",
         ).pack(side=tk.LEFT, padx=4)
@@ -204,7 +211,7 @@ class ExoplanetPieWorkflowTab(ttk.Frame):
             ),
         ).pack(side=tk.RIGHT, padx=2)
 
-        # État partagé entre sous-onglets
+        # État partagé entre sous-onglets ExTTV (A→I)
         self.planet: PlanetParams = PlanetParams()
         self.raw_lc: Optional[Dict[str, np.ndarray]] = None
         self.raw_lc_path: Optional[Path] = None
@@ -218,7 +225,7 @@ class ExoplanetPieWorkflowTab(ttk.Frame):
         diag = diagnostics()
         if not all(diag.values()):
             missing = [k for k, ok in diag.items() if not ok]
-            logger.warning("ExoPlanetPie workflow : dépendances manquantes -> %s", missing)
+            logger.warning("ExTTV workflow : dépendances manquantes -> %s", missing)
 
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
@@ -231,9 +238,9 @@ class ExoplanetPieWorkflowTab(ttk.Frame):
         self.tab_f = ttk.Frame(self.notebook)
         self.tab_g = ttk.Frame(self.notebook)
         self.tab_h = ttk.Frame(self.notebook)
-        # Ordre affiché A→H : Get Planet, Satellite Data, NASA/AAVSO, puis D–H.
-        # Les builders historiques (_build_tab_a/_b/_c et préfixes _a_/_b_/_c_)
-        # sont conservés ; seul le frame cible est remappé.
+        self.tab_i = ttk.Frame(self.notebook)
+        # Sous-sous-onglets ExTTV A→I (I = Phase Curve / Albedo, pas au niveau Photométrie).
+        # Builders historiques _build_tab_a/_b/_c : frames remappés.
         self.notebook.add(self.tab_a, text="A. Get Planet")
         self.notebook.add(self.tab_b, text="B. Satellite Data")
         self.notebook.add(self.tab_c, text="C. NASA / AAVSO")
@@ -242,6 +249,7 @@ class ExoplanetPieWorkflowTab(ttk.Frame):
         self.notebook.add(self.tab_f, text="F. Transit Merger")
         self.notebook.add(self.tab_g, text="G. TTV")
         self.notebook.add(self.tab_h, text="H. Visualizer")
+        self.notebook.add(self.tab_i, text="I. Phase Curve / Albedo")
 
         self._build_tab_c()  # A. Get Planet → tab_a
         self._build_tab_a()  # B. Satellite Data → tab_b
@@ -251,6 +259,7 @@ class ExoplanetPieWorkflowTab(ttk.Frame):
         self._build_tab_f()
         self._build_tab_g()
         self._build_tab_h()
+        self._build_tab_i()
 
         # Barre de statut globale
         self.status_var = tk.StringVar(value=self._status_text(diag))
@@ -1075,10 +1084,346 @@ class ExoplanetPieWorkflowTab(ttk.Frame):
         )
         self._set_busy(f"TTV affiché : {Path(p).name}")
 
+    # ──────────────────────────────────────────────────────────────────────
+    # I. Phase Curve / Albedo (Welsh et al. 2010 — ellipsoïdal + phase)
+    # ──────────────────────────────────────────────────────────────────────
+    def _build_tab_i(self) -> None:
+        frm = self.tab_i
+        self._i_phase: Optional[np.ndarray] = None
+        self._i_flux: Optional[np.ndarray] = None
+        self._i_flux_raw: Optional[np.ndarray] = None
+        self._i_flux_err: Optional[np.ndarray] = None
+        self._i_time: Optional[np.ndarray] = None
+        self._i_norm_scale: float = 1.0
+        self._i_redraw_pending: bool = False
+
+        note = ttk.Label(
+            frm,
+            text=(
+                "Courbe de phase / albedo (échelle Welsh φ=0.5 = étoile seule). "
+                "Ne remplace pas le détrending local des transits (onglet E)."
+            ),
+            foreground="gray30",
+            wraplength=720,
+            justify="left",
+        )
+        note.pack(fill="x", padx=6, pady=(6, 2))
+
+        top = ttk.Frame(frm)
+        top.pack(fill="x", padx=6, pady=4)
+        ttk.Button(top, text="Utiliser LC chargée (B/D)", command=self._i_use_raw_lc).pack(side="left")
+        ttk.Button(top, text="Charger CSV time,flux…", command=self._i_load_csv).pack(side="left", padx=4)
+        ttk.Button(top, text="Preset HAT-P-7 Welsh 2010", command=self._i_apply_hatp7_preset).pack(
+            side="left", padx=4
+        )
+        ttk.Button(top, text="Mettre à jour le modèle", command=self._i_redraw).pack(side="left", padx=8)
+
+        opts = ttk.LabelFrame(frm, text="1. Préparation (protocole type Welsh)", padding=6)
+        opts.pack(fill="x", padx=6, pady=4)
+        self.i_cubic_var = tk.BooleanVar(value=True)
+        self.i_norm05_var = tk.BooleanVar(value=True)
+        self.i_show_ell_var = tk.BooleanVar(value=True)
+        self.i_show_planet_var = tk.BooleanVar(value=True)
+        self.i_show_total_var = tk.BooleanVar(value=True)
+        self.i_zoom_oot_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(
+            opts,
+            text="Détrend cubique global (masque transit)",
+            variable=self.i_cubic_var,
+            command=self._i_redraw,
+        ).grid(row=0, column=0, sticky="w", padx=4)
+        ttk.Checkbutton(
+            opts,
+            text="Normaliser à φ=0.5 (mi-occultation)",
+            variable=self.i_norm05_var,
+            command=self._i_redraw,
+        ).grid(row=0, column=1, sticky="w", padx=4)
+        ttk.Checkbutton(
+            opts,
+            text="Zoom hors-transit (ppm)",
+            variable=self.i_zoom_oot_var,
+            command=self._i_redraw,
+        ).grid(row=0, column=2, sticky="w", padx=4)
+        ttk.Label(opts, text="Bins phase :").grid(row=0, column=3, sticky="e", padx=(12, 0))
+        self.i_nbins_var = tk.StringVar(value="80")
+        ttk.Entry(opts, textvariable=self.i_nbins_var, width=5).grid(row=0, column=4, sticky="w", padx=4)
+
+        params = ttk.LabelFrame(
+            frm, text="2. Paramètres modèle (A_g, redistrib., ellipsoïdal, occultation)", padding=6
+        )
+        params.pack(fill="x", padx=6, pady=4)
+
+        self.i_ag_var = tk.DoubleVar(value=0.18)
+        self.i_red_var = tk.DoubleVar(value=0.35)
+        self.i_ell_var = tk.DoubleVar(value=37.3)
+        self.i_occ_var = tk.DoubleVar(value=85.8)
+        self.i_night_var = tk.DoubleVar(value=22.1)
+        self.i_tr_var = tk.DoubleVar(value=6700.0)
+        self.i_offset_var = tk.DoubleVar(value=0.0)
+
+        def _slider_row(parent, row, label, var, frm_min, frm_max, fmt, _resolution):
+            ttk.Label(parent, text=label).grid(row=row, column=0, sticky="e", padx=4, pady=2)
+            ttk.Scale(
+                parent,
+                from_=frm_min,
+                to=frm_max,
+                variable=var,
+                orient="horizontal",
+                command=lambda _v: self._i_on_slider(),
+            ).grid(row=row, column=1, sticky="ew", padx=4)
+            lbl = ttk.Label(parent, width=10)
+            lbl.grid(row=row, column=2, sticky="w")
+
+            def _sync(*_a):
+                try:
+                    lbl.config(text=fmt.format(var.get()))
+                except Exception:
+                    pass
+
+            var.trace_add("write", _sync)
+            _sync()
+
+        params.columnconfigure(1, weight=1)
+        _slider_row(params, 0, "A_g (albédo géom.)", self.i_ag_var, 0.0, 1.0, "{:.3f}", 0.01)
+        _slider_row(params, 1, "Redistribution", self.i_red_var, 0.0, 1.0, "{:.2f}", 0.01)
+        _slider_row(params, 2, "Ellipsoïdal [ppm]", self.i_ell_var, 0.0, 150.0, "{:.1f}", 0.1)
+        _slider_row(params, 3, "Occultation [ppm]", self.i_occ_var, 0.0, 300.0, "{:.1f}", 0.1)
+        _slider_row(params, 4, "Face nuit [ppm]", self.i_night_var, 0.0, 150.0, "{:.1f}", 0.1)
+        _slider_row(params, 5, "Transit [ppm]", self.i_tr_var, 0.0, 20000.0, "{:.0f}", 10.0)
+        _slider_row(params, 6, "Offset hot-spot", self.i_offset_var, -0.15, 0.15, "{:.3f}", 0.001)
+
+        decomp = ttk.Frame(params)
+        decomp.grid(row=7, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        ttk.Label(decomp, text="Décomposition :").pack(side="left")
+        ttk.Checkbutton(decomp, text="Total", variable=self.i_show_total_var, command=self._i_redraw).pack(
+            side="left", padx=4
+        )
+        ttk.Checkbutton(
+            decomp, text="Ellipsoïdal seul", variable=self.i_show_ell_var, command=self._i_redraw
+        ).pack(side="left", padx=4)
+        ttk.Checkbutton(
+            decomp, text="Phase planétaire", variable=self.i_show_planet_var, command=self._i_redraw
+        ).pack(side="left", padx=4)
+
+        plot_frm = ttk.LabelFrame(frm, text="3. Phase-fold φ ∈ [0, 1]", padding=4)
+        plot_frm.pack(fill="both", expand=True, padx=6, pady=4)
+        self.i_fig = Figure(figsize=(7, 4.2), dpi=100)
+        self.i_ax = self.i_fig.add_subplot(111)
+        self.i_ax.set_xlabel("Phase orbitale")
+        self.i_ax.set_ylabel("Flux relatif")
+        self.i_canvas = FigureCanvasTkAgg(self.i_fig, master=plot_frm)
+        self.i_canvas.draw()
+        self.i_canvas.get_tk_widget().pack(fill="both", expand=True)
+        toolbar = NavigationToolbar2Tk(self.i_canvas, plot_frm, pack_toolbar=False)
+        toolbar.update()
+        toolbar.pack(side="bottom", fill="x")
+
+        self.i_summary_var = tk.StringVar(
+            value="Chargez une LC ou utilisez le preset HAT-P-7 pour visualiser ellipsoïdal vs phase planétaire."
+        )
+        ttk.Label(frm, textvariable=self.i_summary_var, anchor="w", justify="left", wraplength=720).pack(
+            fill="x", padx=6, pady=(0, 6)
+        )
+        self._i_redraw()
+
+    def _i_params(self) -> PhaseCurveParams:
+        return PhaseCurveParams(
+            a_g=float(self.i_ag_var.get()),
+            redistribution=float(self.i_red_var.get()),
+            ellipsoidal_ppm=float(self.i_ell_var.get()),
+            occultation_ppm=float(self.i_occ_var.get()),
+            nightside_ppm=float(self.i_night_var.get()),
+            transit_depth_ppm=float(self.i_tr_var.get()),
+            phase_offset=float(self.i_offset_var.get()),
+        )
+
+    def _i_on_slider(self) -> None:
+        if getattr(self, "_i_redraw_pending", False):
+            return
+        self._i_redraw_pending = True
+
+        def _go():
+            self._i_redraw_pending = False
+            self._i_redraw()
+
+        self.after(80, _go)
+
+    def _i_apply_hatp7_preset(self) -> None:
+        p = HAT_P_7_WELSH_2010
+        self.i_ag_var.set(float(p["a_g"]))
+        self.i_red_var.set(float(p["redistribution"]))
+        self.i_ell_var.set(float(p["ellipsoidal_ppm"]))
+        self.i_occ_var.set(float(p["occultation_ppm"]))
+        self.i_night_var.set(float(p["nightside_ppm"]))
+        self.i_tr_var.set(float(p["transit_depth_ppm"]))
+        self.i_offset_var.set(0.0)
+        if self.planet.period_d <= 0 or not self.planet.name:
+            self.planet.name = "HAT-P-7 b"
+            self.planet.period_d = float(p["period_d"])
+        self._set_busy("Preset Welsh 2010 (HAT-P-7) appliqué.")
+        self._i_redraw()
+
+    def _i_use_raw_lc(self) -> None:
+        if self.raw_lc is None:
+            messagebox.showwarning(
+                "Aucune LC",
+                "Chargez d'abord une courbe via l'onglet B (Satellite) ou D (Prepare Data).",
+            )
+            return
+        self._i_time = np.asarray(self.raw_lc["time"], dtype=float)
+        self._i_flux_raw = np.asarray(self.raw_lc["flux"], dtype=float).copy()
+        fe = self.raw_lc.get("flux_err")
+        self._i_flux_err = np.asarray(fe, dtype=float) if fe is not None else None
+        self._i_prepare_phase()
+        self._set_busy(f"Phase curve : LC workflow ({self._i_time.size} points).")
+        self._i_redraw()
+
+    def _i_load_csv(self) -> None:
+        p = filedialog.askopenfilename(
+            title="Courbe de lumière (time, flux [, err])",
+            initialdir=str(default_work_root()),
+            filetypes=[("CSV / TXT", "*.csv *.txt"), ("Tous", "*.*")],
+        )
+        if not p:
+            return
+        try:
+            lc = _read_lightcurve_csv(Path(p))
+        except Exception as exc:
+            messagebox.showerror("Lecture", str(exc))
+            return
+        self._i_time = lc["time"]
+        self._i_flux_raw = np.asarray(lc["flux"], dtype=float).copy()
+        self._i_flux_err = lc["flux_err"]
+        self._i_prepare_phase()
+        self._set_busy(f"Phase curve : {Path(p).name} ({self._i_time.size} points).")
+        self._i_redraw()
+
+    def _i_prepare_phase(self) -> None:
+        if self._i_time is None or self._i_flux_raw is None:
+            self._i_phase = None
+            self._i_flux = None
+            return
+        period = (
+            float(self.planet.period_d)
+            if self.planet.period_d > 0
+            else float(HAT_P_7_WELSH_2010["period_d"])
+        )
+        t0 = float(self.planet.t0_bjd)
+        ph = orbital_phase(self._i_time, t0, period)
+        flux = np.asarray(self._i_flux_raw, dtype=float).copy()
+        if self.i_cubic_var.get():
+            flux, _ = cubic_detrend_global(self._i_time, flux, ph)
+        if self.i_norm05_var.get():
+            flux, scale = normalize_at_phase(flux, ph, target_phase=0.5, half_window=0.02)
+            self._i_norm_scale = scale
+        else:
+            self._i_norm_scale = 1.0
+        self._i_phase = ph
+        self._i_flux = flux
+
+    def _i_redraw(self) -> None:
+        if not hasattr(self, "i_ax"):
+            return
+        if self._i_time is not None and self._i_flux_raw is not None:
+            self._i_prepare_phase()
+
+        params = self._i_params()
+        model = model_grid(params, n=900)
+
+        self.i_ax.clear()
+        zoom = bool(self.i_zoom_oot_var.get())
+
+        def _y(arr: np.ndarray) -> np.ndarray:
+            if zoom:
+                return (np.asarray(arr) - 1.0) * 1e6
+            return np.asarray(arr)
+
+        if self._i_phase is not None and self._i_flux is not None:
+            try:
+                nb = max(10, int(self.i_nbins_var.get()))
+            except ValueError:
+                nb = 80
+            binned = phase_fold_bin(
+                self._i_phase,
+                self._i_flux,
+                n_bins=nb,
+                flux_err=self._i_flux_err,
+            )
+            self.i_ax.plot(
+                self._i_phase,
+                _y(self._i_flux),
+                ".",
+                ms=1.5,
+                alpha=0.25,
+                color="0.6",
+                label="points",
+            )
+            self.i_ax.errorbar(
+                binned["phase"],
+                _y(binned["flux"]),
+                yerr=binned["flux_err"] * (1e6 if zoom else 1.0),
+                fmt="o",
+                ms=3,
+                color="C0",
+                label="binned",
+                zorder=5,
+            )
+
+        if self.i_show_total_var.get():
+            self.i_ax.plot(model["phase"], _y(model["total"]), "k-", lw=1.8, label="modèle total", zorder=6)
+        if self.i_show_ell_var.get():
+            self.i_ax.plot(
+                model["phase"],
+                _y(1.0 + model["ellipsoidal"]),
+                "--",
+                color="C3",
+                lw=1.4,
+                label="ellipsoïdal (~2P)",
+                zorder=4,
+            )
+        if self.i_show_planet_var.get():
+            self.i_ax.plot(
+                model["phase"],
+                _y(1.0 + model["planetary"]),
+                "-.",
+                color="C2",
+                lw=1.4,
+                label="phase planétaire",
+                zorder=4,
+            )
+
+        self.i_ax.axvline(0.0, color="gray", lw=0.5, ls=":")
+        self.i_ax.axvline(0.5, color="gray", lw=0.5, ls=":")
+        self.i_ax.set_xlim(0.0, 1.0)
+        self.i_ax.set_xlabel("Phase orbitale (0 = transit, 0.5 = occultation)")
+        self.i_ax.set_ylabel("Flux − 1 [ppm]" if zoom else "Flux relatif")
+        title = self.planet.name or "Phase curve"
+        self.i_ax.set_title(f"{title} — Phase Curve / Albedo (Welsh-like)")
+        self.i_ax.legend(loc="best", fontsize=8)
+        self.i_fig.tight_layout()
+        self.i_canvas.draw()
+
+        self.i_summary_var.set(
+            f"A_g={params.a_g:.3f} · redistrib.={params.redistribution:.2f} · "
+            f"ellipsoïdal={params.ellipsoidal_ppm:.1f} ppm · occultation={params.occultation_ppm:.1f} ppm · "
+            f"nuit={params.nightside_ppm:.1f} ppm"
+            + (
+                f" · norme φ=0.5 scale={getattr(self, '_i_norm_scale', 1.0):.6g}"
+                if self.i_norm05_var.get()
+                else ""
+            )
+            + "  |  Réf. Welsh et al. 2010 (ne pas confondre avec detrend local E)."
+        )
+
+
+# Alias rétrocompat (anciens imports / tests)
+ExoplanetPieWorkflowTab = ExTTVWorkflowTab
+
 
 class PhotometryExoplanetsTab(ttk.Frame):
     """
-    Onglet photométrie exoplanètes : HOPS modifié (gauche) et workflow ExoPlanetPie natif (droite).
+    Onglet photométrie exoplanètes : sous-onglets HOPS et ExTTV
+    (ExTTV embarque le notebook A→I, dont I. Phase Curve / Albedo).
     """
 
     def __init__(self, parent, base_dir=None):
@@ -1097,23 +1442,19 @@ class PhotometryExoplanetsTab(ttk.Frame):
         self.create_widgets()
 
     def create_widgets(self):
-        main_paned = ttk.Panedwindow(self, orient=tk.HORIZONTAL)
-        main_paned.pack(fill=tk.BOTH, expand=True)
+        # Photométrie Exoplanètes → sous-onglets HOPS | ExTTV (pas A–I au niveau racine)
+        self.photo_notebook = ttk.Notebook(self)
+        self.photo_notebook.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
 
-        left_frame = ttk.Frame(main_paned, padding=0)
-        right_frame = ttk.Frame(main_paned, padding=0)
-        main_paned.add(left_frame, weight=1)
-        main_paned.add(right_frame, weight=1)
-        add_manual_help_header(left_frame, "4-photométrie-exoplanètes")
-        try:
-            main_paned.pane(left_frame, minsize=260)
-            main_paned.pane(right_frame, minsize=380)
-        except tk.TclError:
-            pass
-        self.after_idle(lambda: self._set_photometry_paned_sash(main_paned))
+        hops_tab = ttk.Frame(self.photo_notebook)
+        exttv_tab = ttk.Frame(self.photo_notebook)
+        self.photo_notebook.add(hops_tab, text="HOPS")
+        self.photo_notebook.add(exttv_tab, text="ExTTV")
 
-        hops_frame = ttk.LabelFrame(left_frame, text="HOPS modifié", padding=8)
-        hops_frame.pack(fill="both", expand=True, pady=4, padx=(4, 2))
+        add_manual_help_header(hops_tab, "4-photométrie-exoplanètes")
+
+        hops_frame = ttk.LabelFrame(hops_tab, text="HOPS modifié", padding=8)
+        hops_frame.pack(fill="both", expand=True, pady=4, padx=4)
 
         hops_btn_row = ttk.Frame(hops_frame)
         hops_btn_row.pack(fill="x")
@@ -1156,34 +1497,34 @@ class PhotometryExoplanetsTab(ttk.Frame):
         self.progress_bar = ttk.Progressbar(hops_frame, variable=self.progress_var, maximum=100)
         self.lbl_progress = ttk.Label(hops_frame, text="En attente...", font=("Arial", 8))
 
-        # Panneau droit : même onglet que HOPS — workflow ExoPlanetPie natif (A … H), dans un cadre dédié.
+        # Sous-onglet ExTTV → notebook A→I (I. Phase Curve / Albedo)
         workflow_outer = ttk.LabelFrame(
-            right_frame,
-            text="Workflow ExoPlanetPie natif (batman · ultranest · ExoTETHyS)",
+            exttv_tab,
+            text="ExTTV — exploration des TTV (batman · UltraNest · ExoTETHyS)",
             padding=4,
         )
-        workflow_outer.pack(fill=tk.BOTH, expand=True, padx=(2, 4), pady=4)
+        workflow_outer.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
         analysis_host = ttk.Frame(workflow_outer)
         analysis_host.pack(fill=tk.BOTH, expand=True)
         try:
-            self.data_analysis_tab = ExoplanetPieWorkflowTab(analysis_host, show_manual_help=False)
+            self.data_analysis_tab = ExTTVWorkflowTab(analysis_host, show_manual_help=False)
         except Exception as e:
             logging.error(
-                "Intégration ExoPlanetPie workflow dans Photométrie Exoplanètes impossible: %s",
+                "Intégration ExTTV dans Photométrie Exoplanètes impossible: %s",
                 e,
                 exc_info=True,
             )
             self.data_analysis_tab = None
             ttk.Label(
                 analysis_host,
-                text=f"ExoPlanetPie workflow indisponible :\n{e}",
+                text=f"ExTTV indisponible :\n{e}",
                 foreground="red",
                 wraplength=420,
                 justify="left",
             ).pack(anchor="w", padx=8, pady=8)
 
     def _set_photometry_paned_sash(self, paned: ttk.Panedwindow) -> None:
-        """Place la séparation ~45 % / 55 % (HOPS / analyse) après géométrie connue."""
+        """Compat : ancien panneau HOPS|ExTTV côte à côte (plus utilisé)."""
         try:
             paned.update_idletasks()
             w = int(paned.winfo_width())
