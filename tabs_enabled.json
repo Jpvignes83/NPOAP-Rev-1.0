@@ -4,6 +4,7 @@
   "nina_control": true,
   "data_reduction": true,
   "photometry_exoplanets": true,
+  "beer": true,
   "asteroid_photometry": true,
   "occultations": true,
   "transient_photometry": true,

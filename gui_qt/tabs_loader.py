@@ -79,6 +79,7 @@ TAB_PLACEHOLDERS: list[tuple[str, str]] = [
     ("nina_control", "Contrôle NINA"),
     ("data_reduction", "Réduction de Données"),
     ("photometry_exoplanets", "Photométrie Exoplanètes"),
+    ("beer", "Analyse LC"),
     ("asteroid_photometry", "Photométrie Astéroïdes"),
     ("occultations", "Occultation"),
     ("transient_photometry", "Photométrie Transitoires"),

@@ -15,6 +15,7 @@ Manuel HOPS : [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf). Référence longu
 5. [Contrôle NINA](#5-contrôle-nina)
 6. [Réduction de Données](#6-réduction-de-données)
 7. [Photométrie Exoplanètes](#7-photométrie-exoplanètes)
+7bis. [Analyse LC (BEER)](#7bis-analyse-lc-beer--courbe-de-phase)
 8. [Photométrie Astéroïdes](#8-photométrie-astéroïdes)
 9. [Occultation](#9-occultation)
 10. [Photométrie Transitoires](#10-photométrie-transitoires)
@@ -49,6 +50,7 @@ Dans un projet d’images, NPOAP crée souvent `science/`, `output/`, `output/ca
 | `nina_control` | Contrôle NINA |
 | `data_reduction` | Réduction de Données |
 | `photometry_exoplanets` / `data_analysis` | Photométrie Exoplanètes |
+| `beer` | Analyse LC (BEER / courbe de phase) |
 | `asteroid_photometry` | Photométrie Astéroïdes |
 | `occultations` | Occultation |
 | `transient_photometry` | Photométrie Transitoires |
@@ -310,6 +312,30 @@ Sous-onglets A→H : Satellite Data ; NASA/AAVSO ; Get Planet ; Prepare Data ; T
 **Sorties** : `output/exttv/` (raw, préparées, fits, TTV…).
 
 **Enchaînement** : Get Planet → Satellite → Prepare → Fitter → TTV.
+
+---
+
+## 7bis. Analyse LC (BEER — courbe de phase)
+
+**Onglet UI** : **Analyse LC**. **Clé** : `beer` — `gui_qt/beer_tab.py` + pipeline `core/beer_pipeline.py`.
+
+Fit Fourier **Beaming + Ellipsoïdal + Réflexion** hors transit/occultation (Faigler & Mazeh ; continuum Loeb & Gaudi / Pfahl / Welsh).
+
+### Workflow
+
+1. Charger une LC CSV (`time, flux[, flux_err]`), télécharger Kepler/TESS via **lightkurve**, ou utiliser la **démo synthétique**.
+2. Renseigner P, T0, a/R★, Rp/R★, i, M★, Teff ; optionnel K RV / Mp RV (préset HAT-P-7 b fourni).
+3. Garder le **detrend doux** avec masque transit + occultation (auto / wotan / poly).
+4. **Lancer l’analyse BEER**.
+
+### Livrables UI
+
+- Amplitudes **A_b**, **A_e**, **A_r** (ppm) + SNR et **probabilités de détection**
+- **Ag** effectif bande ≈ A_r / (Rp/a)² ; **Tb** jour/nuit (approx. corps noir)
+- **Test Mp** : masse depuis beaming vs ellipsoïdal vs RV
+- Graphiques phase OOT + composantes
+
+**Pièges** : detrend trop agressif (sous-estime A_e/A_r) ; beaming ~ppm souvent marginal sur TESS seul ; Ag/Tb dépendent du modèle — toujours noter les hypothèses.
 
 **Pièges**
 
