@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 from typing import Any, Optional
 
@@ -73,6 +74,7 @@ class BeerTab(QWidget):
         self._result: BeerFitResult | None = None
         self._thread = None
         self._worker = None
+        self._lk_cancel: threading.Event | None = None
         self._build_ui()
         self._apply_hatp7_preset()
 
@@ -117,13 +119,22 @@ class BeerTab(QWidget):
 
         lk_row = QHBoxLayout()
         self.target_edit = QLineEdit("HAT-P-7")
+        self.target_edit.setToolTip(
+            "Nom (ex. Kepler-76b, HAT-P-7) ou identifiant MAST (KIC 4570949, TIC …). "
+            "Les noms sont résolus via Sesame puis search par coordonnées "
+            "(le search MAST par nom seul peut bloquer sous Windows)."
+        )
         self.mission_combo = QComboBox()
         self.mission_combo.addItems(["Kepler", "TESS", "K2"])
-        btn_lk = QPushButton("Télécharger lightkurve")
-        btn_lk.clicked.connect(self._download_lk)
+        self.btn_lk = QPushButton("Télécharger lightkurve")
+        self.btn_lk.clicked.connect(self._download_lk)
+        self.btn_lk_cancel = QPushButton("Annuler")
+        self.btn_lk_cancel.setEnabled(False)
+        self.btn_lk_cancel.clicked.connect(self._cancel_lk)
         lk_row.addWidget(self.target_edit, 1)
         lk_row.addWidget(self.mission_combo)
-        lk_row.addWidget(btn_lk)
+        lk_row.addWidget(self.btn_lk)
+        lk_row.addWidget(self.btn_lk_cancel)
         dform.addRow("Cible MAST", lk_row)
         left.addWidget(g_data)
 
@@ -287,28 +298,71 @@ class BeerTab(QWidget):
         except Exception as exc:
             QMessageBox.warning(self, "Lecture CSV", str(exc))
 
+    def _set_lk_busy(self, busy: bool) -> None:
+        self.btn_lk.setEnabled(not busy)
+        self.btn_lk_cancel.setEnabled(busy)
+        self.btn_run.setEnabled(not busy and self._lc is not None)
+        if not busy and self._lc is None:
+            self.btn_run.setEnabled(True)
+
+    def _cancel_lk(self) -> None:
+        if self._lk_cancel is not None:
+            self._lk_cancel.set()
+            self.status.setText("Annulation demandée…")
+
     def _download_lk(self) -> None:
         target = self.target_edit.text().strip()
         if not target:
             QMessageBox.information(self, "lightkurve", "Indiquez une cible (ex. HAT-P-7).")
             return
+        if self._lk_cancel is not None and not self._lk_cancel.is_set():
+            # Un téléchargement est déjà en cours
+            if self.btn_lk_cancel.isEnabled():
+                QMessageBox.information(
+                    self,
+                    "lightkurve",
+                    "Un téléchargement est déjà en cours. Utilisez Annuler.",
+                )
+                return
         mission = self.mission_combo.currentText()
-        self.btn_run.setEnabled(False)
+        self._lk_cancel = threading.Event()
+        self._set_lk_busy(True)
         self.status.setText(f"Téléchargement lightkurve {mission} / {target}…")
 
-        def work() -> dict[str, np.ndarray]:
-            return download_lightkurve_lc(target, mission=mission)
+        cancel_event = self._lk_cancel
+
+        def work(progress=None, cancel_event=cancel_event) -> dict[str, np.ndarray]:
+            return download_lightkurve_lc(
+                target,
+                mission=mission,
+                progress=progress,
+                cancel_event=cancel_event,
+            )
 
         self._thread, self._worker = run_in_thread(
             work,
+            progress=None,
+            cancel_event=cancel_event,
             on_finished=self._on_lk_done,
-            on_error=self._on_error,
+            on_error=self._on_lk_error,
+            on_progress=lambda msg: self.status.setText(str(msg)),
             parent=self,
         )
 
+    def _on_lk_error(self, msg: str) -> None:
+        self._set_lk_busy(False)
+        self._lk_cancel = None
+        if "annul" in msg.lower():
+            self.status.setText("Téléchargement annulé.")
+            return
+        self.status.setText("Erreur lightkurve.")
+        QMessageBox.warning(self, "BEER / lightkurve", msg)
+
     def _on_lk_done(self, lc: dict[str, np.ndarray]) -> None:
-        self.btn_run.setEnabled(True)
+        self._set_lk_busy(False)
+        self._lk_cancel = None
         self._lc = lc
+        self.btn_run.setEnabled(True)
         self.path_edit.setText(f"(lightkurve {self.mission_combo.currentText()})")
         self.status.setText(f"LC lightkurve : {len(lc['time'])} points.")
 
@@ -346,6 +400,7 @@ class BeerTab(QWidget):
         )
 
     def _on_error(self, msg: str) -> None:
+        self._set_lk_busy(False)
         self.btn_run.setEnabled(True)
         self.status.setText("Erreur.")
         QMessageBox.warning(self, "BEER", msg)

@@ -3,17 +3,25 @@
 
 from __future__ import annotations
 
+import time
+
 import numpy as np
+import pytest
 
 from core.beer_pipeline import (
     HAT_P_7_BEER_PRESET,
     KEPLER_BKJD_OFFSET,
     TESS_BTJD_OFFSET,
+    LightkurveTimeout,
     align_lc_time_to_ephemeris_bjd,
     beer_model,
+    call_with_timeout,
+    default_lightkurve_author,
     eclipse_mask,
     ephemeris_from_preset,
+    filter_search_single_target,
     lightkurve_time_to_bjd,
+    looks_like_catalog_id,
     mp_from_beaming_ppm,
     mp_from_ellipsoidal_ppm,
     orbital_phase,
@@ -29,6 +37,54 @@ def test_orbital_phase_wrap():
     assert abs(phi[0]) < 1e-9
     assert abs(phi[1] - 0.5) < 1e-9
     assert abs(phi[2]) < 1e-9
+
+
+def test_looks_like_catalog_id():
+    assert looks_like_catalog_id("KIC 4570949")
+    assert looks_like_catalog_id("kplr004570949")
+    assert looks_like_catalog_id("TIC 138644215")
+    assert looks_like_catalog_id("4570949")
+    assert not looks_like_catalog_id("Kepler-76b")
+    assert not looks_like_catalog_id("HAT-P-7")
+    assert not looks_like_catalog_id("")
+
+
+def test_default_lightkurve_author():
+    assert default_lightkurve_author("Kepler") == "Kepler"
+    assert default_lightkurve_author("TESS") == "SPOC"
+    assert default_lightkurve_author("K2") == "K2"
+
+
+def test_call_with_timeout_raises():
+    def slow():
+        time.sleep(2.0)
+        return 1
+
+    with pytest.raises(LightkurveTimeout):
+        call_with_timeout(slow, 0.2, "slow_test")
+
+
+def test_filter_search_single_target_kepler76_like():
+    class _FakeSearch:
+        def __init__(self, names):
+            self.target_name = names
+            self._names = names
+
+        def __len__(self):
+            return len(self._names)
+
+        def __getitem__(self, mask):
+            if isinstance(mask, np.ndarray) and mask.dtype == bool:
+                kept = [n for n, m in zip(self._names, mask) if m]
+                return _FakeSearch(kept)
+            return self
+
+    search = _FakeSearch(
+        ["kplr004570931"] * 14 + ["kplr004570949"] * 14
+    )
+    filtered = filter_search_single_target(search, "Kepler-76b")
+    assert len(filtered) == 14
+    assert set(filtered.target_name) == {"kplr004570949"}
 
 
 def test_lightkurve_time_to_bjd_bkjd_btjd():
