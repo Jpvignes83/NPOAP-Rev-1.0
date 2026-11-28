@@ -8,7 +8,7 @@ L’interface produit par défaut est **Qt** (`main_qt.py`, PySide6). HOPS reste
 
 | Document | Description |
 |----------|-------------|
-| [`doc/NPOAP-MANUEL.pdf`](doc/NPOAP-MANUEL.pdf) | Manuel général NPOAP (aperçu, installation, lancement, parcours utilisateur) |
+| [`doc/NPOAP-MANUEL.pdf`](doc/NPOAP-MANUEL.pdf) | Manuel général NPOAP (un chapitre par onglet / sous-onglet Qt) |
 | [`doc/HOPS-MANUEL.pdf`](doc/HOPS-MANUEL.pdf) | Manuel **HOPS** fusionné : NPOAP / HOPS-modified + manuel officiel 3.3 traduit FR |
 | [`README_INSTALLATION.md`](README_INSTALLATION.md) | Guide d’installation Windows (Conda `astroenv`) |
 | [`docs/MANUEL_INSTALLATION.md`](docs/MANUEL_INSTALLATION.md) | Manuel d’installation détaillé |
