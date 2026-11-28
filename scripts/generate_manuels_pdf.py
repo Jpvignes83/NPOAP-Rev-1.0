@@ -11,8 +11,10 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import (
+    HRFlowable,
     ListFlowable,
     ListItem,
+    KeepTogether,
     PageBreak,
     Paragraph,
     Preformatted,
@@ -22,6 +24,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 from reportlab.lib import colors
+from reportlab.pdfgen import canvas
 
 ROOT = Path(__file__).resolve().parent.parent
 DOC = ROOT / "doc"
@@ -44,11 +47,14 @@ def _inline_md(text: str) -> str:
     text = re.sub(r"`([^`]+)`", r"<font face='Courier' size='9'>\1</font>", text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
     text = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<i>\1</i>", text)
-    text = re.sub(
-        r"\[([^\]]+)\]\(([^)]+)\)",
-        r'<link href="\2" color="blue"><u>\1</u></link>',
-        text,
-    )
+    def _link_repl(m: re.Match[str]) -> str:
+        label, href = m.group(1), m.group(2)
+        # Ignore Markdown fragment-only anchors (TOC) — not valid PDF destinations
+        if href.startswith("#"):
+            return label
+        return f'<link href="{href}" color="blue"><u>{label}</u></link>'
+
+    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", _link_repl, text)
     return text
 
 
@@ -205,6 +211,28 @@ def md_to_flowables(md_text: str, styles) -> list:
             story.append(Preformatted("\n".join(code_lines) or " ", styles["code"]))
             continue
 
+        if stripped == "---":
+            flush_bullets()
+            story.append(Spacer(1, 4))
+            story.append(HRFlowable(width="100%", thickness=0.6, color=colors.grey))
+            story.append(Spacer(1, 6))
+            i += 1
+            continue
+
+        if stripped.startswith("> "):
+            flush_bullets()
+            note = ParagraphStyle(
+                "Note",
+                parent=styles["body"],
+                leftIndent=10,
+                textColor=colors.Color(0.15, 0.15, 0.15),
+                backColor=colors.Color(0.94, 0.95, 0.97),
+                borderPadding=4,
+            )
+            story.append(Paragraph(_inline_md(stripped[2:].strip()), note))
+            i += 1
+            continue
+
         if stripped.startswith("# "):
             flush_bullets()
             title = stripped[2:].strip()
@@ -234,9 +262,9 @@ def md_to_flowables(md_text: str, styles) -> list:
             i += 1
             continue
 
-        if re.match(r"^[-*] ", stripped):
+        if re.match(r"^[-*] ", stripped) or re.match(r"^\d+\.\s+", stripped):
             flush_table()
-            bullet_buf.append(re.sub(r"^[-*] ", "", stripped))
+            bullet_buf.append(re.sub(r"^([-*] |\d+\.\s+)", "", stripped))
             i += 1
             continue
 
@@ -254,10 +282,30 @@ def md_to_flowables(md_text: str, styles) -> list:
     return story
 
 
+def _add_page_number(canv: canvas.Canvas, doc: SimpleDocTemplate) -> None:
+    canv.saveState()
+    canv.setFont("Helvetica", 8)
+    canv.setFillColor(colors.Color(0.35, 0.35, 0.35))
+    canv.drawCentredString(A4[0] / 2.0, 1.1 * cm, f"{doc.page}")
+    canv.restoreState()
+
+
 def build_pdf(md_path: Path, pdf_path: Path) -> None:
     styles = _styles()
     md = md_path.read_text(encoding="utf-8")
-    story = md_to_flowables(md, styles)
+    # Insert page breaks before major parts for the merged HOPS manual
+    md = md.replace("\n# Partie A", "\n<<<PAGEBREAK>>>\n# Partie A")
+    md = md.replace("\n# Partie B", "\n<<<PAGEBREAK>>>\n# Partie B")
+    raw_parts = md.split("<<<PAGEBREAK>>>")
+    story: list = []
+    for idx, part in enumerate(raw_parts):
+        if idx:
+            story.append(PageBreak())
+        story.extend(md_to_flowables(part, styles))
+        # visual separator after front matter TOC if present
+        if idx == 0 and "Table des matières" in part:
+            story.append(Spacer(1, 6))
+            story.append(HRFlowable(width="100%", thickness=0.5, color=colors.grey))
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
     doc = SimpleDocTemplate(
         str(pdf_path),
@@ -269,7 +317,7 @@ def build_pdf(md_path: Path, pdf_path: Path) -> None:
         title=pdf_path.stem,
         author="NPOAP",
     )
-    doc.build(story)
+    doc.build(story, onFirstPage=_add_page_number, onLaterPages=_add_page_number)
     print(f"OK {pdf_path} ({pdf_path.stat().st_size} octets)")
 
 

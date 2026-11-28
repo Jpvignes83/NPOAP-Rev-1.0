@@ -10,7 +10,7 @@ NPOAP s’appuie sur de nombreuses bibliothèques et services open-source de la 
   - Archive livrée avec NPOAP : `external_apps/hopsmodified.zip` (version typique **3.3.7**).
 - **HOPS-modified / intégration NPOAP** : adaptations, correctifs et liaison Qt réalisés par **J.P. Vignes** (`jeanpascal.vignes@gmail.com`).
   - Panneau Qt : `gui_qt/hops_panel.py` (processus Tk externe : installer le ZIP, lancer / arrêter, journal).
-  - Manuel dédié : [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf) (source Markdown : [`MANUEL_HOPS_MODIFIE.md`](MANUEL_HOPS_MODIFIE.md)).
+  - Manuel dédié fusionné : [`doc/HOPS-MANUEL.pdf`](../doc/HOPS-MANUEL.pdf) — partie NPOAP / HOPS-modified + manuel officiel HOPS 3.3 traduit FR (source : [`MANUEL_HOPS_MODIFIE.md`](MANUEL_HOPS_MODIFIE.md) ; original EN : [hops33_manual_en.pdf](https://www.exoworldsspies.com/static/HOPS_manual/hops33_manual_en.pdf)).
   - Exports vers **ExoClock**, **ETD** (VarAstro) et **AAVSO** depuis l’étape *Fitting* de HOPS.
 
 ## Intégrations et profils NPOAP (crédits techniques)
