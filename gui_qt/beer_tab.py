@@ -189,6 +189,12 @@ class BeerTab(QWidget):
         self.out_text.setReadOnly(True)
         self.out_text.setMinimumHeight(220)
         ov.addWidget(self.out_text)
+        self.btn_reset = QPushButton("Reset")
+        self.btn_reset.setToolTip(
+            "Effacer les résultats et les graphiques pour relancer avec d’autres paramètres."
+        )
+        self.btn_reset.clicked.connect(self._reset_results)
+        ov.addWidget(self.btn_reset)
         left.addWidget(g_out)
         left.addStretch(1)
 
@@ -215,6 +221,22 @@ class BeerTab(QWidget):
         self.status = QLabel("Prêt.")
         self.status.setStyleSheet(muted_label_qss())
         root.addWidget(self.status)
+
+    def _reset_results(self) -> None:
+        """Efface résultats / plots ; conserve LC et champs pour un nouveau fit."""
+        self._result = None
+        self.out_text.clear()
+        self.plot_phase.clear()
+        self.plot_comp.clear()
+        self.plot_comp.addLegend(offset=(10, 10))
+        self.btn_run.setEnabled(True)
+        n = len(self._lc["time"]) if self._lc is not None else 0
+        if n:
+            self.status.setText(
+                f"Reset — LC conservée ({n} points). Modifiez les paramètres puis relancez."
+            )
+        else:
+            self.status.setText("Reset — chargez une LC ou la démo, puis lancez l’analyse.")
 
     def _apply_hatp7_preset(self) -> None:
         p = HAT_P_7_BEER_PRESET
