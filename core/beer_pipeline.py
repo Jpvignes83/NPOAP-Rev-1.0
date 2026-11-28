@@ -17,11 +17,15 @@ Entrée : CSV ``time, flux[, flux_err]`` (BJD) ou arrays ; option lightkurve Kep
 
 from __future__ import annotations
 
+import logging
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 # Constantes astrophysiques (SI / unités usuelles)
 C_MS = 299_792_458.0
@@ -768,6 +772,253 @@ def ephemeris_from_preset(preset: Optional[Dict[str, Any]] = None) -> BeerEpheme
         mp_rv_mjup=p.get("mp_rv_mjup"),
         lambda_nm=float(p.get("lambda_nm", DEFAULT_LAMBDA_NM)),
     )
+
+
+# ---------------------------------------------------------------------------
+# Catalogues (ExoClock / NASA) → champs UI BEER
+# ---------------------------------------------------------------------------
+
+
+def beer_target_name_candidates(target: str) -> List[str]:
+    """
+    Variantes de nom pour résoudre une cible MAST / étoile vers une planète catalogue.
+
+    Ex. ``HAT-P-7`` → ``HAT-P-7``, ``HAT-P-7 b``, ``HAT-P-7b``.
+    Réutilise aussi les variantes NASA (TOI-xxx.01 → TOI-xxx b) via ExoPlanetPie.
+    """
+    raw = " ".join(str(target or "").strip().split())
+    out: List[str] = []
+
+    def _add(s: str) -> None:
+        s = " ".join(str(s).strip().split())
+        if s and s not in out:
+            out.append(s)
+
+    if not raw:
+        return out
+
+    _add(raw)
+    # Désignation planète déjà présente (… b / ….01) : ne pas forcer « b »
+    has_letter = bool(re.search(r"(?i)\b[b-i]\s*$", raw))
+    has_toi_idx = bool(re.search(r"\.\d+\s*$", raw))
+    if not has_letter and not has_toi_idx:
+        _add(f"{raw} b")
+        _add(f"{raw}b")
+
+    try:
+        from core.exoplanetpie_pipeline import _nasa_name_variants
+
+        for v in _nasa_name_variants(raw):
+            _add(v)
+        if not has_letter and not has_toi_idx:
+            for v in _nasa_name_variants(f"{raw} b"):
+                _add(v)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _finite_pos(val: Any, *, allow_zero: bool = False) -> Optional[float]:
+    try:
+        v = float(val)
+    except (TypeError, ValueError):
+        return None
+    if not np.isfinite(v):
+        return None
+    if allow_zero:
+        return v
+    return v if v > 0 else None
+
+
+def beer_fields_from_planet_params(
+    pl: Any,
+    *,
+    mp_mjup: Optional[float] = None,
+    k_rv_ms: Optional[float] = None,
+) -> Dict[str, float]:
+    """Convertit un ``PlanetParams`` ExoPlanetPie vers les spins de l’onglet Analyse LC."""
+    period = _finite_pos(getattr(pl, "period_d", None))
+    duration_d = _finite_pos(getattr(pl, "duration_d", None))
+    half = 0.04
+    if period and duration_d:
+        half = float(np.clip(0.5 * duration_d / period, 0.005, 0.15))
+
+    fields: Dict[str, float] = {}
+    mapping = (
+        ("period_d", period),
+        ("t0_bjd", _finite_pos(getattr(pl, "t0_bjd", None))),
+        ("a_over_rs", _finite_pos(getattr(pl, "sma_over_rs", None))),
+        ("rp_over_rs", _finite_pos(getattr(pl, "rp_over_rs", None))),
+        ("inclination_deg", _finite_pos(getattr(pl, "inclination_deg", None))),
+        ("mstar_msun", _finite_pos(getattr(pl, "mstar_msun", None))),
+        ("rstar_rsun", _finite_pos(getattr(pl, "rstar_rsun", None))),
+        ("teff_k", _finite_pos(getattr(pl, "teff", None))),
+    )
+    for key, val in mapping:
+        if val is not None:
+            fields[key] = float(val)
+    fields["transit_half_phase"] = half
+    fields["occultation_half_phase"] = half
+
+    mp = _finite_pos(mp_mjup)
+    if mp is not None:
+        fields["mp_rv_mjup"] = mp
+    k = _finite_pos(k_rv_ms)
+    if k is not None:
+        fields["k_rv_ms"] = k
+    return fields
+
+
+def _fetch_nasa_mass_rv(planet_name: str) -> Tuple[Optional[float], Optional[float], List[str]]:
+    """
+    Complète Mp (MJup) et K RV (m/s) via NASA ``pscomppars`` (pl_bmassj, pl_rvamp).
+
+    Retourne ``(mp_mjup, k_rv_ms, messages)``.
+    """
+    from urllib.parse import urlencode
+
+    from core.exoplanetpie_pipeline import (
+        NASA_TAP_SYNC,
+        _http_get_json,
+        _nasa_name_variants,
+    )
+
+    messages: List[str] = []
+    last_error: Optional[Exception] = None
+    for candidate in _nasa_name_variants(planet_name):
+        pl_name = candidate.replace("'", "''")
+        adql = (
+            "select pl_name,pl_bmassj,pl_bmasse,pl_rvamp "
+            "from pscomppars "
+            f"where lower(pl_name)=lower('{pl_name}')"
+        )
+        url = NASA_TAP_SYNC + "?" + urlencode({"query": adql, "format": "json"})
+        try:
+            rows = _http_get_json(url)
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+            logger.debug("NASA masse/RV échoué pour « %s » : %s", candidate, exc)
+            continue
+        if not rows:
+            continue
+        r = rows[0]
+
+        def _f(key: str) -> Optional[float]:
+            return _finite_pos(r.get(key), allow_zero=False)
+
+        mp = _f("pl_bmassj")
+        if mp is None:
+            me = _f("pl_bmasse")
+            if me is not None:
+                # M⊕ → MJup
+                mp = me / 317.828
+        k = _f("pl_rvamp")
+        if mp is None and k is None:
+            messages.append(f"NASA : {r.get('pl_name') or candidate} sans Mp/K.")
+        return mp, k, messages
+
+    if last_error is not None:
+        messages.append(f"NASA masse/RV : {last_error}")
+    return None, None, messages
+
+
+def fetch_beer_catalog_params(
+    target: str,
+    prefer: str = "auto",
+) -> Dict[str, Any]:
+    """
+    Interroge ExoClock et/ou NASA Exoplanet Archive (code ExoPlanetPie) pour remplir
+    les éphémérides BEER.
+
+    Parameters
+    ----------
+    target :
+        Nom saisi (étoile MAST ou planète).
+    prefer :
+        ``auto`` (ExoClock puis NASA), ``exoclock``, ou ``nasa``.
+
+    Returns
+    -------
+    dict
+        ``fields`` (clés spins), ``name``, ``source``, ``messages``.
+    """
+    from core.exoplanetpie_pipeline import (
+        fetch_planet_from_exoclock,
+        fetch_planet_from_nasa_archive,
+    )
+
+    prefer_l = (prefer or "auto").strip().lower()
+    if prefer_l in ("nasa_archive", "nasa archive", "archive"):
+        prefer_l = "nasa"
+    if prefer_l not in ("auto", "exoclock", "nasa"):
+        prefer_l = "auto"
+
+    candidates = beer_target_name_candidates(target)
+    if not candidates:
+        raise ValueError("Indiquez un nom de cible / planète.")
+
+    messages: List[str] = []
+    pl = None
+    source_used = ""
+
+    order: List[str]
+    if prefer_l == "exoclock":
+        order = ["exoclock", "nasa"]
+    elif prefer_l == "nasa":
+        order = ["nasa", "exoclock"]
+    else:
+        order = ["exoclock", "nasa"]
+
+    errors: List[str] = []
+    for src in order:
+        for name in candidates:
+            try:
+                if src == "exoclock":
+                    pl = fetch_planet_from_exoclock(name)
+                else:
+                    pl = fetch_planet_from_nasa_archive(name)
+                source_used = getattr(pl, "source", None) or src
+                messages.append(f"Résolu « {name} » → {pl.name} ({source_used}).")
+                break
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{src}/{name}: {exc}")
+                logger.debug("Catalogue %s « %s » : %s", src, name, exc)
+        if pl is not None:
+            break
+
+    if pl is None:
+        detail = "; ".join(errors[-4:]) if errors else "aucune variante"
+        raise KeyError(
+            f"Paramètres introuvables pour « {target} » "
+            f"(ExoClock / NASA). Détail : {detail}"
+        )
+
+    mp_mjup: Optional[float] = None
+    k_rv_ms: Optional[float] = None
+    resolved_name = str(getattr(pl, "name", "") or candidates[0])
+    try:
+        mp_mjup, k_rv_ms, mass_msgs = _fetch_nasa_mass_rv(resolved_name)
+        messages.extend(mass_msgs)
+        if mp_mjup is not None:
+            messages.append(f"Mp NASA ≈ {mp_mjup:.3f} MJup")
+        if k_rv_ms is not None:
+            messages.append(f"K RV NASA ≈ {k_rv_ms:.1f} m/s")
+    except Exception as exc:  # noqa: BLE001
+        messages.append(f"Enrichissement Mp/K NASA ignoré : {exc}")
+
+    fields = beer_fields_from_planet_params(pl, mp_mjup=mp_mjup, k_rv_ms=k_rv_ms)
+    if "period_d" not in fields or "t0_bjd" not in fields:
+        raise ValueError(
+            f"Catalogue incomplet pour « {resolved_name} » (P ou T0 manquant)."
+        )
+
+    return {
+        "fields": fields,
+        "name": resolved_name,
+        "source": source_used,
+        "messages": messages,
+        "planet": pl,
+    }
 
 
 def run_beer_analysis(

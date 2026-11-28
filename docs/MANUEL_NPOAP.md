@@ -323,9 +323,9 @@ Fit Fourier **Beaming + Ellipsoïdal + Réflexion** hors transit/occultation (Fa
 
 ### Workflow
 
-1. Charger une LC CSV (`time, flux[, flux_err]`), télécharger Kepler/TESS via **lightkurve**, ou utiliser la **démo synthétique**.
-2. Renseigner P, T0, a/R★, Rp/R★, i, M★, Teff ; optionnel K RV / Mp RV (préset HAT-P-7 b fourni).
-3. Garder le **detrend doux** avec masque transit + occultation (auto / wotan / poly).
+1. Charger une LC CSV (`time, flux[, flux_err]`) ou télécharger Kepler/TESS via **lightkurve** (cible MAST).
+2. **Éphémérides** : bouton **Acquérir paramètres** (ExoClock / NASA Archive, code ExoPlanetPie) ou laisser **Auto-remplir à la requête MAST** coché — remplit Porb, Tc/T0, a/R★, Rp/R★, i, M★, R★, Mp/K si dispo.
+3. Ajuster si besoin ; garder le **detrend doux** avec masque transit + occultation (auto / wotan / poly).
 4. **Lancer l’analyse BEER**.
 
 ### Livrables UI
