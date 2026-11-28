@@ -79,8 +79,12 @@ Matériel (focale, pixel, gain, saturation…), observatoire (lat/lon/alt/TZ), c
 2. Renseigner le **site** (coordonnées exactes → éphémérides, occultations, altitude).
 3. Renseigner le **matériel** (focale, taille de pixel, binning → échelle "/px).
 4. Saisir le **gain caméra** (e⁻/ADU) si connu (PTC ou constructeur) — utile HOPS / SNR / photométrie.
-5. Enregistrer la **clé API Astrometry.net** (plate solve NOVA).
-6. Sauvegarder la config (`config.json`).
+5. Enregistrer la **clé API Astrometry.net** (plate solve NOVA) :
+   1. Créer un compte (ou se connecter) sur [nova.astrometry.net](https://nova.astrometry.net/).
+   2. Ouvrir votre **profil** / page compte (lien du type *Dashboard* ou *My Profile* une fois connecté).
+   3. Copier la **API key** affichée (chaîne alphanumérique).
+   4. La coller dans le champ prévu sur l’onglet **Accueil** NPOAP, puis enregistrer.
+6. Sauvegarder la config (`config.json`) — la clé y est stockée localement (ne pas la committer sur GitHub).
 
 **Entrées** : valeurs manuelles / fichier `config.json` existant.  
 **Sorties** : `config.json` mis à jour ; paramètres lus par les autres onglets.
