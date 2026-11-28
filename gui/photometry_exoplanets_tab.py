@@ -1113,9 +1113,6 @@ class ExTTVWorkflowTab(ttk.Frame):
         top.pack(fill="x", padx=6, pady=4)
         ttk.Button(top, text="Utiliser LC chargée (B/D)", command=self._i_use_raw_lc).pack(side="left")
         ttk.Button(top, text="Charger CSV time,flux…", command=self._i_load_csv).pack(side="left", padx=4)
-        ttk.Button(top, text="Preset HAT-P-7 Welsh 2010", command=self._i_apply_hatp7_preset).pack(
-            side="left", padx=4
-        )
         ttk.Button(top, text="Mettre à jour le modèle", command=self._i_redraw).pack(side="left", padx=8)
 
         opts = ttk.LabelFrame(frm, text="1. Préparation (protocole type Welsh)", padding=6)
@@ -1219,7 +1216,7 @@ class ExTTVWorkflowTab(ttk.Frame):
         toolbar.pack(side="bottom", fill="x")
 
         self.i_summary_var = tk.StringVar(
-            value="Chargez une LC ou utilisez le preset HAT-P-7 pour visualiser ellipsoïdal vs phase planétaire."
+            value="Chargez une LC ou ajustez les sliders pour visualiser ellipsoïdal vs phase planétaire."
         )
         ttk.Label(frm, textvariable=self.i_summary_var, anchor="w", justify="left", wraplength=720).pack(
             fill="x", padx=6, pady=(0, 6)
@@ -1247,21 +1244,6 @@ class ExTTVWorkflowTab(ttk.Frame):
             self._i_redraw()
 
         self.after(80, _go)
-
-    def _i_apply_hatp7_preset(self) -> None:
-        p = HAT_P_7_WELSH_2010
-        self.i_ag_var.set(float(p["a_g"]))
-        self.i_red_var.set(float(p["redistribution"]))
-        self.i_ell_var.set(float(p["ellipsoidal_ppm"]))
-        self.i_occ_var.set(float(p["occultation_ppm"]))
-        self.i_night_var.set(float(p["nightside_ppm"]))
-        self.i_tr_var.set(float(p["transit_depth_ppm"]))
-        self.i_offset_var.set(0.0)
-        if self.planet.period_d <= 0 or not self.planet.name:
-            self.planet.name = "HAT-P-7 b"
-            self.planet.period_d = float(p["period_d"])
-        self._set_busy("Preset Welsh 2010 (HAT-P-7) appliqué.")
-        self._i_redraw()
 
     def _i_use_raw_lc(self) -> None:
         if self.raw_lc is None:

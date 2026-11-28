@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Photométrie exoplanètes — shell HOPS (panneau Qt) + ExoPlanetPie A–H.
+"""Photométrie exoplanètes — shell HOPS (panneau Qt) + ExTTV A–I.
 
 HOPS : intégration Qt via ``gui_qt.hops_panel.HopsPanel`` (QProcess dédié,
 journal, statut) — pas d'embed Tk dans le process NPOAP-Qt.
+ExTTV : notebook A–H + I. Phase Curve / Albedo (Welsh-like).
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PySide6.QtCore import Qt
+import pyqtgraph as pg
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -30,6 +32,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QSlider,
     QSpinBox,
     QSplitter,
     QTableWidget,
@@ -54,6 +57,15 @@ from core.exoplanetpie_pipeline import (
     save_midtimes,
     save_transit_segment,
     slice_transits,
+)
+from core.phase_curve_model import (
+    HAT_P_7_WELSH_2010,
+    PhaseCurveParams,
+    cubic_detrend_global,
+    model_grid,
+    normalize_at_phase,
+    orbital_phase,
+    phase_fold_bin,
 )
 from gui_qt.helpers.filedialog import (
     get_existing_directory,
@@ -163,7 +175,7 @@ class _Phase3bStub(QWidget):
 
 
 class ExoplanetPieWorkflowTab(QWidget):
-    """Panneau droit : workflow ExoPlanetPie natif A–H."""
+    """Panneau droit : ExTTV — notebook A–I (I = Phase Curve / Albedo)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -175,12 +187,22 @@ class ExoplanetPieWorkflowTab(QWidget):
         self.fit_results: list[TransitFitResult] = []
         self._sat_rows: list[dict[str, Any]] = []
         self._workers: list[Any] = []
+        self._i_phase: np.ndarray | None = None
+        self._i_flux: np.ndarray | None = None
+        self._i_flux_raw: np.ndarray | None = None
+        self._i_flux_err: np.ndarray | None = None
+        self._i_time: np.ndarray | None = None
+        self._i_norm_scale: float = 1.0
+        self._i_redraw_timer = QTimer(self)
+        self._i_redraw_timer.setSingleShot(True)
+        self._i_redraw_timer.setInterval(80)
+        self._i_redraw_timer.timeout.connect(self._i_redraw)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(4, 4, 4, 4)
 
         help_bar = QHBoxLayout()
-        caption = QLabel("Workflow ExoPlanetPie natif — batman + ultranest + ExoTETHyS")
+        caption = QLabel("ExTTV — exploration des TTV (batman · UltraNest · ExoTETHyS) · A→I")
         caption.setStyleSheet(muted_label_qss() + "font-style: italic;")
         help_bar.addWidget(caption, stretch=1)
         btn_man = QPushButton("Manuel §4.8…")
@@ -198,13 +220,14 @@ class ExoplanetPieWorkflowTab(QWidget):
         self.notebook = QTabWidget(self)
         root.addWidget(self.notebook, stretch=1)
 
-        # Ordre UI : A Satellite → B NASA/AAVSO → C Get Planet → D/E…
+        # Ordre UI : A Satellite → B NASA/AAVSO → C Get Planet → D/E… → I Phase Curve
         # (widgets internes tab_a=Get Planet, tab_b=Satellite, tab_c=NASA inchangés)
         self.tab_a = QWidget()
         self.tab_b = QWidget()
         self.tab_c = QWidget()
         self.tab_d = QWidget()
         self.tab_e = QWidget()
+        self.tab_i = QWidget()
         self.notebook.addTab(self.tab_b, "A. Satellite Data")
         self.notebook.addTab(self.tab_c, "B. NASA / AAVSO")
         self.notebook.addTab(self.tab_a, "C. Get Planet")
@@ -234,12 +257,14 @@ class ExoplanetPieWorkflowTab(QWidget):
             ),
             "H. Visualizer",
         )
+        self.notebook.addTab(self.tab_i, "I. Phase Curve / Albedo")
 
         self._build_tab_a()
         self._build_tab_b()
         self._build_tab_c()
         self._build_tab_e()  # avant D : le viewer E reçoit les aperçus / cycles
         self._build_tab_d()
+        self._build_tab_i()
 
         diag = diagnostics()
         self.status = QLabel(self._status_text(diag))
@@ -941,9 +966,284 @@ class ExoplanetPieWorkflowTab(QWidget):
         save_midtimes(self.fit_results, Path(out))
         self._set_busy(f"{len(self.fit_results)} mid-time(s) enregistrés : {out}")
 
+    # ── I. Phase Curve / Albedo (Welsh et al. 2010) ───────────────────────
+    def _build_tab_i(self) -> None:
+        layout = QVBoxLayout(self.tab_i)
+        note = QLabel(
+            "Courbe de phase / albedo (échelle Welsh φ=0.5 = étoile seule). "
+            "Ne remplace pas le détrending local des transits (onglet E)."
+        )
+        note.setWordWrap(True)
+        note.setStyleSheet(muted_label_qss())
+        layout.addWidget(note)
+
+        top = QHBoxLayout()
+        btn_raw = QPushButton("Utiliser LC chargée (A/D)")
+        btn_raw.clicked.connect(self._i_use_raw_lc)
+        btn_csv = QPushButton("Charger CSV time,flux…")
+        btn_csv.clicked.connect(self._i_load_csv)
+        btn_upd = QPushButton("Mettre à jour le modèle")
+        btn_upd.clicked.connect(self._i_redraw)
+        top.addWidget(btn_raw)
+        top.addWidget(btn_csv)
+        top.addWidget(btn_upd)
+        top.addStretch(1)
+        layout.addLayout(top)
+
+        opts = QGroupBox("1. Préparation (protocole type Welsh)")
+        opts_l = QHBoxLayout(opts)
+        self.i_cubic = QCheckBox("Détrend cubique global (masque transit)")
+        self.i_cubic.setChecked(True)
+        self.i_norm05 = QCheckBox("Normaliser à φ=0.5 (mi-occultation)")
+        self.i_norm05.setChecked(True)
+        self.i_zoom = QCheckBox("Zoom hors-transit (ppm)")
+        self.i_zoom.setChecked(True)
+        self.i_nbins = QSpinBox()
+        self.i_nbins.setRange(10, 400)
+        self.i_nbins.setValue(80)
+        for w in (self.i_cubic, self.i_norm05, self.i_zoom):
+            w.stateChanged.connect(lambda *_: self._i_redraw())
+            opts_l.addWidget(w)
+        opts_l.addWidget(QLabel("Bins :"))
+        opts_l.addWidget(self.i_nbins)
+        opts_l.addStretch(1)
+        layout.addWidget(opts)
+
+        params = QGroupBox("2. Paramètres modèle (A_g, redistrib., ellipsoïdal, occultation)")
+        form = QGridLayout(params)
+        self.i_ag = self._i_make_slider(0.0, 1.0, 0.18, 1000)
+        self.i_red = self._i_make_slider(0.0, 1.0, 0.35, 100)
+        self.i_ell = self._i_make_slider(0.0, 150.0, 37.3, 10)
+        self.i_occ = self._i_make_slider(0.0, 300.0, 85.8, 10)
+        self.i_night = self._i_make_slider(0.0, 150.0, 22.1, 10)
+        self.i_tr = self._i_make_slider(0.0, 20000.0, 6700.0, 1)
+        self.i_offset = self._i_make_slider(-0.15, 0.15, 0.0, 1000)
+        rows = [
+            ("A_g (albédo géom.)", self.i_ag, "{:.3f}"),
+            ("Redistribution", self.i_red, "{:.2f}"),
+            ("Ellipsoïdal [ppm]", self.i_ell, "{:.1f}"),
+            ("Occultation [ppm]", self.i_occ, "{:.1f}"),
+            ("Face nuit [ppm]", self.i_night, "{:.1f}"),
+            ("Transit [ppm]", self.i_tr, "{:.0f}"),
+            ("Offset hot-spot", self.i_offset, "{:.3f}"),
+        ]
+        self._i_slider_labels: dict[QSlider, QLabel] = {}
+        for r, (lab, slider, fmt) in enumerate(rows):
+            form.addWidget(QLabel(lab), r, 0)
+            form.addWidget(slider, r, 1)
+            val_lbl = QLabel()
+            self._i_slider_labels[slider] = val_lbl
+            form.addWidget(val_lbl, r, 2)
+            slider.valueChanged.connect(
+                lambda _v, s=slider, f=fmt: self._i_on_slider(s, f)
+            )
+            self._i_on_slider(slider, fmt)
+        form.setColumnStretch(1, 1)
+
+        decomp = QHBoxLayout()
+        decomp.addWidget(QLabel("Décomposition :"))
+        self.i_show_total = QCheckBox("Total")
+        self.i_show_total.setChecked(True)
+        self.i_show_ell = QCheckBox("Ellipsoïdal seul")
+        self.i_show_ell.setChecked(True)
+        self.i_show_planet = QCheckBox("Phase planétaire")
+        self.i_show_planet.setChecked(True)
+        for w in (self.i_show_total, self.i_show_ell, self.i_show_planet):
+            w.stateChanged.connect(lambda *_: self._i_redraw())
+            decomp.addWidget(w)
+        decomp.addStretch(1)
+        form.addLayout(decomp, len(rows), 0, 1, 3)
+        layout.addWidget(params)
+
+        self.i_plot = pg.PlotWidget(title="Phase Curve / Albedo (Welsh-like)")
+        self.i_plot.setLabel("bottom", "Phase orbitale (0 = transit, 0.5 = occultation)")
+        self.i_plot.setLabel("left", "Flux − 1 [ppm]")
+        self.i_plot.addLegend(offset=(10, 10))
+        self.i_plot.showGrid(x=True, y=True, alpha=0.2)
+        layout.addWidget(self.i_plot, stretch=1)
+
+        self.i_summary = QLabel(
+            "Chargez une LC ou ajustez les sliders pour visualiser ellipsoïdal vs phase planétaire."
+        )
+        self.i_summary.setWordWrap(True)
+        self.i_summary.setStyleSheet(muted_label_qss())
+        layout.addWidget(self.i_summary)
+        self._i_redraw()
+
+    def _i_make_slider(self, vmin: float, vmax: float, value: float, scale: int) -> QSlider:
+        s = QSlider(Qt.Orientation.Horizontal)
+        s.setMinimum(int(vmin * scale))
+        s.setMaximum(int(vmax * scale))
+        s.setValue(int(value * scale))
+        s.setProperty("scale", scale)
+        s.setProperty("vmin", vmin)
+        return s
+
+    def _i_slider_value(self, slider: QSlider) -> float:
+        scale = int(slider.property("scale") or 1)
+        return float(slider.value()) / float(scale)
+
+    def _i_on_slider(self, slider: QSlider, fmt: str) -> None:
+        lbl = self._i_slider_labels.get(slider)
+        if lbl is not None:
+            lbl.setText(fmt.format(self._i_slider_value(slider)))
+        self._i_redraw_timer.start()
+
+    def _i_params(self) -> PhaseCurveParams:
+        return PhaseCurveParams(
+            a_g=self._i_slider_value(self.i_ag),
+            redistribution=self._i_slider_value(self.i_red),
+            ellipsoidal_ppm=self._i_slider_value(self.i_ell),
+            occultation_ppm=self._i_slider_value(self.i_occ),
+            nightside_ppm=self._i_slider_value(self.i_night),
+            transit_depth_ppm=self._i_slider_value(self.i_tr),
+            phase_offset=self._i_slider_value(self.i_offset),
+        )
+
+    def _i_use_raw_lc(self) -> None:
+        if self.raw_lc is None:
+            QMessageBox.warning(
+                self,
+                "Aucune LC",
+                "Chargez d'abord une courbe via l'onglet A (Satellite) ou D (Prepare Data).",
+            )
+            return
+        self._i_time = np.asarray(self.raw_lc["time"], dtype=float)
+        self._i_flux_raw = np.asarray(self.raw_lc["flux"], dtype=float).copy()
+        fe = self.raw_lc.get("flux_err")
+        self._i_flux_err = np.asarray(fe, dtype=float) if fe is not None else None
+        self._i_prepare_phase()
+        self._set_busy(f"Phase curve : LC workflow ({self._i_time.size} points).")
+        self._i_redraw()
+
+    def _i_load_csv(self) -> None:
+        path = get_open_file_name(
+            self,
+            "Courbe de lumière (time, flux [, err])",
+            str(default_work_root()),
+            "CSV / TXT (*.csv *.txt);;Tous (*.*)",
+        )
+        if not path:
+            return
+        try:
+            lc = read_lightcurve_csv(Path(path))
+        except Exception as exc:
+            QMessageBox.critical(self, "Lecture", str(exc))
+            return
+        self._i_time = lc["time"]
+        self._i_flux_raw = np.asarray(lc["flux"], dtype=float).copy()
+        self._i_flux_err = lc["flux_err"]
+        self._i_prepare_phase()
+        self._set_busy(f"Phase curve : {Path(path).name} ({self._i_time.size} points).")
+        self._i_redraw()
+
+    def _i_prepare_phase(self) -> None:
+        if self._i_time is None or self._i_flux_raw is None:
+            self._i_phase = None
+            self._i_flux = None
+            return
+        period = (
+            float(self.planet.period_d)
+            if self.planet.period_d > 0
+            else float(HAT_P_7_WELSH_2010["period_d"])
+        )
+        t0 = float(self.planet.t0_bjd)
+        ph = orbital_phase(self._i_time, t0, period)
+        flux = np.asarray(self._i_flux_raw, dtype=float).copy()
+        if self.i_cubic.isChecked():
+            flux, _ = cubic_detrend_global(self._i_time, flux, ph)
+        if self.i_norm05.isChecked():
+            flux, scale = normalize_at_phase(flux, ph, target_phase=0.5, half_window=0.02)
+            self._i_norm_scale = scale
+        else:
+            self._i_norm_scale = 1.0
+        self._i_phase = ph
+        self._i_flux = flux
+
+    def _i_redraw(self) -> None:
+        if not hasattr(self, "i_plot"):
+            return
+        if self._i_time is not None and self._i_flux_raw is not None:
+            self._i_prepare_phase()
+
+        params = self._i_params()
+        model = model_grid(params, n=900)
+        zoom = self.i_zoom.isChecked()
+
+        def _y(arr: np.ndarray) -> np.ndarray:
+            a = np.asarray(arr, dtype=float)
+            return (a - 1.0) * 1e6 if zoom else a
+
+        self.i_plot.clear()
+        self.i_plot.setLabel("left", "Flux − 1 [ppm]" if zoom else "Flux relatif")
+        title = self.planet.name or "Phase curve"
+        self.i_plot.setTitle(f"{title} — Phase Curve / Albedo (Welsh-like)")
+
+        if self._i_phase is not None and self._i_flux is not None:
+            self.i_plot.plot(
+                self._i_phase,
+                _y(self._i_flux),
+                pen=None,
+                symbol="o",
+                symbolSize=3,
+                symbolBrush=(160, 160, 160, 80),
+                name="points",
+            )
+            binned = phase_fold_bin(
+                self._i_phase,
+                self._i_flux,
+                n_bins=int(self.i_nbins.value()),
+                flux_err=self._i_flux_err,
+            )
+            yerr = binned["flux_err"] * (1e6 if zoom else 1.0)
+            err = pg.ErrorBarItem(
+                x=binned["phase"],
+                y=_y(binned["flux"]),
+                height=2.0 * yerr,
+                beam=0.01,
+                pen=pg.mkPen("#1f77b4"),
+            )
+            self.i_plot.addItem(err)
+            self.i_plot.plot(
+                binned["phase"],
+                _y(binned["flux"]),
+                pen=None,
+                symbol="o",
+                symbolSize=6,
+                symbolBrush="#1f77b4",
+                name="binned",
+            )
+
+        if self.i_show_total.isChecked():
+            self.i_plot.plot(
+                model["phase"], _y(model["total"]), pen=pg.mkPen("k", width=2), name="modèle total"
+            )
+        if self.i_show_ell.isChecked():
+            self.i_plot.plot(
+                model["phase"],
+                _y(1.0 + model["ellipsoidal"]),
+                pen=pg.mkPen("#d62728", width=1.5, style=Qt.PenStyle.DashLine),
+                name="ellipsoïdal (~2P)",
+            )
+        if self.i_show_planet.isChecked():
+            self.i_plot.plot(
+                model["phase"],
+                _y(1.0 + model["planetary"]),
+                pen=pg.mkPen("#2ca02c", width=1.5, style=Qt.PenStyle.DotLine),
+                name="phase planétaire",
+            )
+
+        self.i_summary.setText(
+            f"A_g={params.a_g:.3f} · redistrib.={params.redistribution:.2f} · "
+            f"ellipsoïdal={params.ellipsoidal_ppm:.1f} ppm · occultation={params.occultation_ppm:.1f} ppm · "
+            f"nuit={params.nightside_ppm:.1f} ppm"
+            + (f" · norme φ=0.5 scale={self._i_norm_scale:.6g}" if self.i_norm05.isChecked() else "")
+            + "  |  Réf. Welsh et al. 2010 (ne pas confondre avec detrend local E)."
+        )
+
 
 class PhotometryExoplanetsTab(QWidget):
-    """Onglet : HOPS (gauche, panneau Qt/QProcess) + ExoPlanetPie (droite)."""
+    """Onglet : HOPS (gauche, panneau Qt/QProcess) + ExTTV (droite, A–I)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -963,20 +1263,20 @@ class PhotometryExoplanetsTab(QWidget):
         )
         splitter.addWidget(self.hops_panel)
 
-        # ── Droite : ExoPlanetPie ─────────────────────────────────────────
+        # ── Droite : ExTTV (A–I, dont Phase Curve) ────────────────────────
         right = QWidget()
         right_l = QVBoxLayout(right)
         right_l.setContentsMargins(2, 2, 2, 2)
         workflow_box = QGroupBox(
-            "Workflow ExoPlanetPie natif (batman · ultranest · ExoTETHyS)"
+            "ExTTV — exploration des TTV (batman · UltraNest · ExoTETHyS · Phase Curve)"
         )
         wf_l = QVBoxLayout(workflow_box)
         try:
             self.data_analysis_tab = ExoplanetPieWorkflowTab(workflow_box)
             wf_l.addWidget(self.data_analysis_tab)
         except Exception as exc:
-            logger.exception("ExoPlanetPie workflow indisponible")
-            err = QLabel(f"ExoPlanetPie workflow indisponible :\n{exc}")
+            logger.exception("ExTTV workflow indisponible")
+            err = QLabel(f"ExTTV workflow indisponible :\n{exc}")
             err.setWordWrap(True)
             err.setStyleSheet("color: #C45C5C;")
             wf_l.addWidget(err)
