@@ -779,11 +779,37 @@ def ephemeris_from_preset(preset: Optional[Dict[str, Any]] = None) -> BeerEpheme
 # ---------------------------------------------------------------------------
 
 
+def _canonicalize_mission_stem(stem: str) -> str:
+    """Normalise les préfixes mission courants (KEPLER → Kepler, …)."""
+    key = stem.strip()
+    known = {
+        "KEPLER": "Kepler",
+        "K2": "K2",
+        "TOI": "TOI",
+        "TESS": "TESS",
+        "COROT": "CoRoT",
+        "HAT-P": "HAT-P",
+        "HATP": "HAT-P",
+        "WASP": "WASP",
+        "KELT": "KELT",
+        "QATAR": "Qatar",
+        "TRAPPIST": "TRAPPIST",
+        "KOI": "KOI",
+        "KIC": "KIC",
+        "EPIC": "EPIC",
+        "HD": "HD",
+        "GJ": "GJ",
+        "XO": "XO",
+    }
+    return known.get(key.upper(), key)
+
+
 def beer_target_name_candidates(target: str) -> List[str]:
     """
     Variantes de nom pour résoudre une cible MAST / étoile vers une planète catalogue.
 
-    Ex. ``HAT-P-7`` → ``HAT-P-7``, ``HAT-P-7 b``, ``HAT-P-7b``.
+    Ex. ``HAT-P-7`` → ``HAT-P-7``, ``HAT-P-7 b``, ``HAT-P-7b`` ;
+    ``KEPLER 76 b`` → ``Kepler-76 b``, ``Kepler-76b``.
     Réutilise aussi les variantes NASA (TOI-xxx.01 → TOI-xxx b) via ExoPlanetPie.
     """
     raw = " ".join(str(target or "").strip().split())
@@ -805,11 +831,42 @@ def beer_target_name_candidates(target: str) -> List[str]:
         _add(f"{raw} b")
         _add(f"{raw}b")
 
+    # Mission + numéro (+ lettre) : espaces → tiret catalogue
+    # KEPLER 76 b / Kepler-76b / kepler 76 → Kepler-76 b / Kepler-76b
+    m = re.match(
+        r"(?i)^\s*([A-Za-z][A-Za-z0-9\-]*)[-\s]+(\d+)\s*([b-i])?\s*$",
+        raw,
+    )
+    if m:
+        stem = _canonicalize_mission_stem(m.group(1))
+        num = m.group(2)
+        letter = (m.group(3) or "").lower()
+        hyphen = f"{stem}-{num}"
+        _add(hyphen)
+        if letter:
+            _add(f"{hyphen} {letter}")
+            _add(f"{hyphen}{letter}")
+            _add(f"{stem} {num} {letter}")
+            _add(f"{stem}{num}{letter}")
+        else:
+            _add(f"{hyphen} b")
+            _add(f"{hyphen}b")
+            _add(f"{stem} {num} b")
+
+    # Forme collée Kepler76b
+    m2 = re.match(r"(?i)^\s*([A-Za-z]+)(\d+)([b-i])\s*$", raw)
+    if m2:
+        stem = _canonicalize_mission_stem(m2.group(1))
+        num, letter = m2.group(2), m2.group(3).lower()
+        _add(f"{stem}-{num} {letter}")
+        _add(f"{stem}-{num}{letter}")
+
     try:
         from core.exoplanetpie_pipeline import _nasa_name_variants
 
-        for v in _nasa_name_variants(raw):
-            _add(v)
+        for base in list(out):
+            for v in _nasa_name_variants(base):
+                _add(v)
         if not has_letter and not has_toi_idx:
             for v in _nasa_name_variants(f"{raw} b"):
                 _add(v)
@@ -867,6 +924,116 @@ def beer_fields_from_planet_params(
     if k is not None:
         fields["k_rv_ms"] = k
     return fields
+
+
+def fetch_planet_from_exoplanet_eu(
+    planet_name: str,
+    *,
+    timeout_s: float = 60.0,
+) -> Any:
+    """
+    Interroge exoplanet.eu (TAP Obspm ``exoplanet.epn_core``) et renvoie un ``PlanetParams``.
+
+    Correspondance **exacte** sur ``target_name`` (pas de LIKE flou) pour éviter
+    les homonymes (ex. « Kepler 76 b » → mauvaise cible).
+    """
+    from io import BytesIO
+    from urllib.error import HTTPError, URLError
+    from urllib.parse import urlencode
+    from urllib.request import Request, urlopen
+
+    from astropy.io.votable import parse
+
+    from core.exoplanetpie_pipeline import PlanetParams
+    from core.transit_catalog_merge import TAP_OBSPM_SYNC, _adql_escape, _as_float
+
+    last_error: Optional[Exception] = None
+    for candidate in beer_target_name_candidates(planet_name):
+        safe = _adql_escape(candidate)
+        adql = (
+            "SELECT TOP 1 target_name, period, tzero_tr, t_conj, radius, mass, "
+            "semi_major_axis, inclination, eccentricity, periastron, k, "
+            "star_radius, star_mass, star_teff, star_metallicity, ra, dec "
+            f"FROM exoplanet.epn_core WHERE target_name = '{safe}'"
+        )
+        try:
+            data = urlencode(
+                {
+                    "REQUEST": "doQuery",
+                    "LANG": "ADQL",
+                    "FORMAT": "votable",
+                    "QUERY": adql,
+                }
+            ).encode("ascii")
+            req = Request(
+                TAP_OBSPM_SYNC,
+                data=data,
+                method="POST",
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+            with urlopen(req, timeout=float(timeout_s)) as resp:
+                raw = resp.read()
+            tab = parse(BytesIO(raw)).get_first_table().to_table()
+        except (URLError, HTTPError, TimeoutError, ValueError, OSError) as exc:
+            last_error = exc
+            logger.debug("exoplanet.eu TAP « %s » : %s", candidate, exc)
+            continue
+        if len(tab) == 0:
+            continue
+
+        row = tab[0]
+
+        def _col(name: str) -> Optional[float]:
+            if name not in tab.colnames:
+                return None
+            return _as_float(row[name])
+
+        period = _col("period")
+        t0 = _col("tzero_tr") or _col("t_conj")
+        if period is None or t0 is None:
+            last_error = ValueError(f"exoplanet.eu « {candidate} » sans P/T0")
+            continue
+
+        rstar = _col("star_radius") or 1.0
+        rp_rj = _col("radius")
+        sma_au = _col("semi_major_axis")
+        rp_over_rs = 0.1
+        if rp_rj is not None and rstar > 0:
+            rp_over_rs = (float(rp_rj) * R_JUP_M) / (float(rstar) * R_SUN_M)
+        sma_over_rs = 10.0
+        if sma_au is not None and rstar > 0:
+            sma_over_rs = (float(sma_au) * AU_M) / (float(rstar) * R_SUN_M)
+
+        name = str(row["target_name"]) if "target_name" in tab.colnames else candidate
+        pl = PlanetParams(
+            name=name,
+            ra_deg=float(_col("ra") or 0.0),
+            dec_deg=float(_col("dec") or 0.0),
+            teff=float(_col("star_teff") or 5800.0),
+            logg=4.5,
+            feh=float(_col("star_metallicity") or 0.0),
+            rstar_rsun=float(rstar),
+            mstar_msun=float(_col("star_mass") or 1.0),
+            period_d=float(period),
+            t0_bjd=float(t0),
+            rp_over_rs=float(rp_over_rs),
+            sma_over_rs=float(sma_over_rs),
+            inclination_deg=float(_col("inclination") or 89.0),
+            eccentricity=float(_col("eccentricity") or 0.0),
+            arg_periastron_deg=float(_col("periastron") or 90.0),
+            duration_d=0.1,
+            source="exoplanet.eu",
+        )
+        # Attache Mp / K pour enrichissement (hors PlanetParams)
+        setattr(pl, "_eu_mp_mjup", _col("mass"))
+        setattr(pl, "_eu_k_rv_ms", _col("k"))
+        return pl
+
+    if last_error is not None:
+        raise KeyError(
+            f"Planète « {planet_name} » introuvable sur exoplanet.eu ({last_error})."
+        ) from last_error
+    raise KeyError(f"Planète « {planet_name} » introuvable sur exoplanet.eu.")
 
 
 def _fetch_nasa_mass_rv(planet_name: str) -> Tuple[Optional[float], Optional[float], List[str]]:
@@ -927,7 +1094,7 @@ def fetch_beer_catalog_params(
     prefer: str = "auto",
 ) -> Dict[str, Any]:
     """
-    Interroge ExoClock et/ou NASA Exoplanet Archive (code ExoPlanetPie) pour remplir
+    Interroge ExoClock, NASA Exoplanet Archive et/ou exoplanet.eu pour remplir
     les éphémérides BEER.
 
     Parameters
@@ -935,7 +1102,8 @@ def fetch_beer_catalog_params(
     target :
         Nom saisi (étoile MAST ou planète).
     prefer :
-        ``auto`` (ExoClock puis NASA), ``exoclock``, ou ``nasa``.
+        ``auto`` (ExoClock → NASA → exoplanet.eu), ``exoclock``, ``nasa``,
+        ou ``exoplanet.eu`` / ``eu``.
 
     Returns
     -------
@@ -950,7 +1118,9 @@ def fetch_beer_catalog_params(
     prefer_l = (prefer or "auto").strip().lower()
     if prefer_l in ("nasa_archive", "nasa archive", "archive"):
         prefer_l = "nasa"
-    if prefer_l not in ("auto", "exoclock", "nasa"):
+    if prefer_l in ("exoplanet.eu", "exoplanet_eu", "eu", "obspm"):
+        prefer_l = "eu"
+    if prefer_l not in ("auto", "exoclock", "nasa", "eu"):
         prefer_l = "auto"
 
     candidates = beer_target_name_candidates(target)
@@ -961,16 +1131,26 @@ def fetch_beer_catalog_params(
     pl = None
     source_used = ""
 
-    order: List[str]
-    if prefer_l == "exoclock":
-        order = ["exoclock", "nasa"]
-    elif prefer_l == "nasa":
-        order = ["nasa", "exoclock"]
+    all_sources = ["exoclock", "nasa", "eu"]
+    if prefer_l == "auto":
+        order = list(all_sources)
     else:
-        order = ["exoclock", "nasa"]
+        order = [prefer_l] + [s for s in all_sources if s != prefer_l]
 
     errors: List[str] = []
     for src in order:
+        if src == "eu":
+            # Une seule passe : fetch_planet_from_exoplanet_eu gère les variantes.
+            try:
+                pl = fetch_planet_from_exoplanet_eu(target)
+                source_used = getattr(pl, "source", None) or "exoplanet.eu"
+                messages.append(f"Résolu « {target} » → {pl.name} ({source_used}).")
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"eu/{target}: {exc}")
+                logger.debug("Catalogue eu « %s » : %s", target, exc)
+            if pl is not None:
+                break
+            continue
         for name in candidates:
             try:
                 if src == "exoclock":
@@ -987,24 +1167,32 @@ def fetch_beer_catalog_params(
             break
 
     if pl is None:
-        detail = "; ".join(errors[-4:]) if errors else "aucune variante"
+        detail = "; ".join(errors[-6:]) if errors else "aucune variante"
         raise KeyError(
             f"Paramètres introuvables pour « {target} » "
-            f"(ExoClock / NASA). Détail : {detail}"
+            f"(ExoClock / NASA / exoplanet.eu). Détail : {detail}"
         )
 
-    mp_mjup: Optional[float] = None
-    k_rv_ms: Optional[float] = None
+    mp_mjup: Optional[float] = _finite_pos(getattr(pl, "_eu_mp_mjup", None))
+    k_rv_ms: Optional[float] = _finite_pos(getattr(pl, "_eu_k_rv_ms", None))
+    if mp_mjup is not None:
+        messages.append(f"Mp exoplanet.eu ≈ {mp_mjup:.3f} MJup")
+    if k_rv_ms is not None:
+        messages.append(f"K RV exoplanet.eu ≈ {k_rv_ms:.1f} m/s")
+
     resolved_name = str(getattr(pl, "name", "") or candidates[0])
-    try:
-        mp_mjup, k_rv_ms, mass_msgs = _fetch_nasa_mass_rv(resolved_name)
-        messages.extend(mass_msgs)
-        if mp_mjup is not None:
-            messages.append(f"Mp NASA ≈ {mp_mjup:.3f} MJup")
-        if k_rv_ms is not None:
-            messages.append(f"K RV NASA ≈ {k_rv_ms:.1f} m/s")
-    except Exception as exc:  # noqa: BLE001
-        messages.append(f"Enrichissement Mp/K NASA ignoré : {exc}")
+    if mp_mjup is None or k_rv_ms is None:
+        try:
+            nasa_mp, nasa_k, mass_msgs = _fetch_nasa_mass_rv(resolved_name)
+            messages.extend(mass_msgs)
+            if mp_mjup is None and nasa_mp is not None:
+                mp_mjup = nasa_mp
+                messages.append(f"Mp NASA ≈ {mp_mjup:.3f} MJup")
+            if k_rv_ms is None and nasa_k is not None:
+                k_rv_ms = nasa_k
+                messages.append(f"K RV NASA ≈ {k_rv_ms:.1f} m/s")
+        except Exception as exc:  # noqa: BLE001
+            messages.append(f"Enrichissement Mp/K NASA ignoré : {exc}")
 
     fields = beer_fields_from_planet_params(pl, mp_mjup=mp_mjup, k_rv_ms=k_rv_ms)
     if "period_d" not in fields or "t0_bjd" not in fields:

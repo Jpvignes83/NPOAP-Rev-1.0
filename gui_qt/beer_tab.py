@@ -145,15 +145,16 @@ class BeerTab(QWidget):
 
         cat_row = QHBoxLayout()
         self.catalog_combo = QComboBox()
-        self.catalog_combo.addItem("Auto (ExoClock → NASA)", "auto")
+        self.catalog_combo.addItem("Auto (ExoClock → NASA → exoplanet.eu)", "auto")
         self.catalog_combo.addItem("ExoClock", "exoclock")
         self.catalog_combo.addItem("NASA Archive", "nasa")
+        self.catalog_combo.addItem("exoplanet.eu", "eu")
         self.catalog_combo.setToolTip(
-            "Source des éphémérides (réutilise le code ExoPlanetPie / ExTTV)."
+            "Source des éphémérides (ExoPlanetPie / ExTTV + TAP exoplanet.eu)."
         )
         btn_cat = QPushButton("Acquérir paramètres")
         btn_cat.setToolTip(
-            "Interroge ExoClock / NASA Exoplanet Archive à partir du nom de cible MAST "
+            "Interroge ExoClock / NASA / exoplanet.eu à partir du nom de cible MAST "
             "et remplit P, T0, a/R★, i, Rp/R★, M★, R★, Mp/K si disponibles."
         )
         btn_cat.clicked.connect(self._fetch_catalog_params)

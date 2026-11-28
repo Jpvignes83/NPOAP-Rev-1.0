@@ -94,6 +94,12 @@ def test_beer_target_name_candidates_keeps_planet_letter():
     assert "WASP-12 b b" not in cands
 
 
+def test_beer_target_name_candidates_kepler_spaced():
+    cands = beer_target_name_candidates("KEPLER 76 b")
+    assert "Kepler-76 b" in cands
+    assert "Kepler-76b" in cands
+
+
 def test_beer_fields_from_planet_params_half_phase():
     pl = SimpleNamespace(
         period_d=2.0,
