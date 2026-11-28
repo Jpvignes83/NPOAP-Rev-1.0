@@ -293,19 +293,8 @@ def _add_page_number(canv: canvas.Canvas, doc: SimpleDocTemplate) -> None:
 def build_pdf(md_path: Path, pdf_path: Path) -> None:
     styles = _styles()
     md = md_path.read_text(encoding="utf-8")
-    # Insert page breaks before major parts for the merged HOPS manual
-    md = md.replace("\n# Partie A", "\n<<<PAGEBREAK>>>\n# Partie A")
-    md = md.replace("\n# Partie B", "\n<<<PAGEBREAK>>>\n# Partie B")
-    raw_parts = md.split("<<<PAGEBREAK>>>")
-    story: list = []
-    for idx, part in enumerate(raw_parts):
-        if idx:
-            story.append(PageBreak())
-        story.extend(md_to_flowables(part, styles))
-        # visual separator after front matter TOC if present
-        if idx == 0 and "Table des matières" in part:
-            story.append(Spacer(1, 6))
-            story.append(HRFlowable(width="100%", thickness=0.5, color=colors.grey))
+    # Continuous flow (no forced page breaks) to avoid blank pages
+    story = md_to_flowables(md, styles)
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
     doc = SimpleDocTemplate(
         str(pdf_path),

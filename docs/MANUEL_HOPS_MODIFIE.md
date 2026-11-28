@@ -24,19 +24,18 @@ Document fusionné : **partie NPOAP / HOPS-modified**, puis **manuel utilisateur
 
 ### Partie B — Manuel officiel HOPS 3.3 (traduction FR)
 
-1. [Prérequis](#b1-prérequis)
-2. [Installation de Python](#b2-installation-de-python)
-3. [Installation de HOPS (standalone)](#b3-installation-de-hops-standalone)
-4. [Avant de lancer HOPS](#b4-avant-de-lancer-hops)
-5. [Fenêtre principale — les six étapes](#b5-fenêtre-principale--les-six-étapes)
-6. [Étape 1 — Données et cible](#b6-étape-1--données-et-cible)
-7. [Étape 2 — Réduction](#b7-étape-2--réduction)
-8. [Étape 3 — Inspection des images](#b8-étape-3--inspection-des-images)
-9. [Étape 4 — Alignement](#b9-étape-4--alignement)
-10. [Étape 5 — Photométrie](#b10-étape-5--photométrie)
-11. [Étape 6 — Ajustement de transit](#b11-étape-6--ajustement-de-transit)
-12. [Profil utilisateur](#b12-profil-utilisateur)
-13. [Note de traduction](#b13-note-de-traduction)
+1. [Avant de lancer HOPS](#b4-avant-de-lancer-hops)
+2. [Fenêtre principale — les six étapes](#b5-fenêtre-principale--les-six-étapes)
+3. [Étape 1 — Données et cible](#b6-étape-1--données-et-cible)
+4. [Étape 2 — Réduction](#b7-étape-2--réduction)
+5. [Étape 3 — Inspection des images](#b8-étape-3--inspection-des-images)
+6. [Étape 4 — Alignement](#b9-étape-4--alignement)
+7. [Étape 5 — Photométrie](#b10-étape-5--photométrie)
+8. [Étape 6 — Ajustement de transit](#b11-étape-6--ajustement-de-transit)
+9. [Profil utilisateur](#b12-profil-utilisateur)
+10. [Note de traduction](#b13-note-de-traduction)
+
+> Les sections B.1–B.3 du manuel officiel (prérequis machine, installation Python / HOPS standalone) sont omises ici : sous NPOAP, voir la **partie A** (§ A.2–A.3) et `README_INSTALLATION.md`.
 
 ---
 
@@ -131,51 +130,9 @@ Les captures d’écran du manuel officiel (partie B) restent valides pour l’U
 
 ---
 
-# Partie B — Manuel officiel HOPS 3.3 (traduction française)
+## Partie B — Manuel officiel HOPS 3.3 (traduction française)
 
-Traduction fidèle du *USER MANUAL* HOPS **v3.3.3** (ExoWorlds Spies). Les libellés de boutons et menus sont souvent laissés en anglais, comme dans l’interface.
-
-**HOPS — HOlomon Photometric Software — v3.3.3 — Manuel utilisateur**
-
-## B.1 Prérequis
-
-Pour exécuter HOPS sur votre ordinateur :
-
-- Windows, macOS ou Linux
-- Au moins **4 Go** de RAM disponible
-- Au moins **4 Go** d’espace disque libre
-- **Python 3.7** ou plus récent (**3.8+** recommandé)
-
-Si Python n’est pas encore installé, suivez la section suivante. Sinon, passez à l’installation de HOPS.
-
-> Sous NPOAP, Python est fourni par l’environnement **`astroenv`** : vous n’avez en général **pas** besoin d’installer Anaconda séparément pour HOPS.
-
-## B.2 Installation de Python
-
-### Via Anaconda (recommandé dans le manuel officiel)
-
-1. Télécharger Python / Anaconda depuis [anaconda.com/products/individual](https://www.anaconda.com/products/individual#download-section).
-2. Choisir la version adaptée à votre système et suivre l’installateur.
-3. Sous Windows : ajouter Python aux variables système ; installer de préférence « pour vous uniquement ».
-
-**Vérification (Windows)** — ouvrir une invite de commandes et taper `python` : vous devez entrer dans un interpréteur (ex. `Python 3.8.5 ... Anaconda`). Commandes utiles : `python --version`, `conda --version`, `conda list`. Si la commande n’est pas reconnue, fermer l’invite, ajouter Python au `PATH`, puis recommencer.
-
-### Via python.org (alternative)
-
-Télécharger depuis [python.org/downloads](https://www.python.org/downloads/) une version en maintenance « security », de préférence l’installateur Windows 64-bit. Utiliser *Install Now* ou *Custom installation* selon le besoin.
-
-## B.3 Installation de HOPS (standalone)
-
-Procédure **upstream** (hors NPOAP) :
-
-1. Visiter [exoworldsspies.com/en/software](https://www.exoworldsspies.com/en/software/).
-2. Télécharger la dernière version ; décompresser `hops-master.zip`.
-3. Double-cliquer sur l’installateur adapté à l’OS.
-4. Un fichier / raccourci nommé `hops` apparaît sur le bureau ; double-cliquer pour démarrer.
-
-**Problème connu (macOS Mojave 10.14.6)** : Tkinter (backend GUI de HOPS) peut provoquer une déconnexion de session. Solution : passer à Catalina, ou rétrograder Python en 3.7.0.
-
-> Sous NPOAP, préférer **Installer / Réinstaller (ZIP)** dans le panneau HOPS (partie A) plutôt que ce raccourci bureau.
+Traduction fidèle du *USER MANUAL* HOPS **v3.3.3** (ExoWorlds Spies), à partir de « Avant de lancer HOPS ». Les libellés de boutons et menus sont souvent laissés en anglais, comme dans l’interface. Prérequis et installation standalone (B.1–B.3 du PDF anglais) : voir partie A.
 
 ## B.4 Avant de lancer HOPS
 
