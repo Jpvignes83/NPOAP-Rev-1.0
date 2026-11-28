@@ -398,7 +398,7 @@ def from_midtimes_rows(
     require_ok: bool = True,
 ) -> Tuple[np.ndarray, np.ndarray, float]:
     """
-    Convertit des lignes mid-times NPOAP / ExoPlanetPie.
+    Convertit des lignes mid-times NPOAP / ExTTV.
 
     Colonnes attendues (souples) :
       - ``transit_midtime`` (BJD)

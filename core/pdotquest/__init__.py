@@ -9,7 +9,7 @@ Usage minimal
 >>> print(res.summary())
 >>> print(res.quadratic.pdot_ms_per_yr)
 
-Depuis un CSV mid-times ExoPlanetPie / NPOAP :
+Depuis un CSV mid-times ExTTV / NPOAP :
 >>> from core.pdotquest import from_midtimes_rows, compare_ephemerides
 >>> times, errs, p0 = from_midtimes_rows(rows, period0_d=1.09)
 >>> res = compare_ephemerides(times, errs, p0)

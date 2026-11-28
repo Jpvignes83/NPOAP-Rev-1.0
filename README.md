@@ -16,7 +16,7 @@ L’interface produit par défaut est **Qt** (`main_qt.py`, PySide6). HOPS reste
 | [`docs/MANUEL_NPOAP.md`](docs/MANUEL_NPOAP.md) | Source Markdown du manuel général |
 | [`docs/MANUEL_HOPS_MODIFIE.md`](docs/MANUEL_HOPS_MODIFIE.md) | Source Markdown du manuel HOPS modifié |
 | [`docs/ACKNOWLEDGEMENTS.md`](docs/ACKNOWLEDGEMENTS.md) | Crédits, licences et citations scientifiques |
-| [`docs/EXOPLANETPIE_MODE_EMPLOI.md`](docs/EXOPLANETPIE_MODE_EMPLOI.md) | Mode d’emploi du workflow ExoPlanetPie natif |
+| [`docs/EXTTV_MODE_EMPLOI.md`](docs/EXTTV_MODE_EMPLOI.md) | Mode d’emploi du workflow ExTTV natif |
 | [`docs/WSL_VERY_LITE.md`](docs/WSL_VERY_LITE.md) | Installation WSL « very lite » |
 
 ## Prérequis

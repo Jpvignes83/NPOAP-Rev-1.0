@@ -16,7 +16,7 @@ NPOAP s’appuie sur de nombreuses bibliothèques et services open-source de la 
 ## Intégrations et profils NPOAP (crédits techniques)
 
 - **Étoiles Variables** (onglet **Étoiles**, profil `binary_stars`) : **AAVSO** (VSX, Extended File Format), **VizieR/CDS**, **astroquery**, **Astropy** / **photutils** (ouvertures, **BJD-TDB**).
-- **Workflow ExoPlanetPie natif** (panneau droit *Photométrie Exoplanètes*) : **batman-package** (Laura Kreidberg), **ExoTETHyS** (Giuseppe Morello et al., UCL Exoplanets), **ultranest** (Johannes Buchner), **lightkurve** (Kepler/TESS GO Office) — catalogues **ExoClock** / **NASA Exoplanet Archive**, courbes via **MAST**.
+- **Workflow ExTTV natif** (panneau droit *Photométrie Exoplanètes*) : **batman-package** (Laura Kreidberg), **ExoTETHyS** (Giuseppe Morello et al., UCL Exoplanets), **ultranest** (Johannes Buchner), **lightkurve** (Kepler/TESS GO Office) — catalogues **ExoClock** / **NASA Exoplanet Archive**, courbes via **MAST**.
 - **Profil `photometrie_exoplanetes`** : distribution allégée centrée sur HOPS + workflow natif (lorsque les scripts de build sont fournis).
 - **ExoClock** : catalogue `planets_json` et module pip **`exoclock`** pour les éphémérides de nuit et HOPS.
 - **NINA** : [nighttime-imaging.eu](https://nighttime-imaging.eu/) — onglet **Contrôle NINA** via l’API HTTP avancée.
@@ -89,26 +89,26 @@ NPOAP s’appuie sur de nombreuses bibliothèques et services open-source de la 
 
 - **batman-package** : modèle analytique de transit (Mandel & Agol 2002 ; Kreidberg 2015) (https://github.com/lkreidberg/batman)
   - Auteure : **Laura Kreidberg** (Center for Astrophysics | Harvard & Smithsonian)
-  - Utilisée dans le **workflow ExoPlanetPie natif** de NPOAP (panneau droit de l'onglet *Photométrie Exoplanètes*) pour générer les modèles de transit ajustés par **ultranest** ; calcul accéléré en C des courbes de lumière de transit primaire / secondaire avec assombrissement du limbe arbitraire
+  - Utilisée dans le **workflow ExTTV natif** de NPOAP (panneau droit de l'onglet *Photométrie Exoplanètes*) pour générer les modèles de transit ajustés par **ultranest** ; calcul accéléré en C des courbes de lumière de transit primaire / secondaire avec assombrissement du limbe arbitraire
   - **Citation** : Kreidberg (2015), *PASP*, 127, 1161 ; DOI [10.1086/683602](https://doi.org/10.1086/683602)
   - Licence MIT
 
 - **ExoTETHyS** : *Exoplanetary Transits Estimates by Hands of Yourself's Stars* — coefficients d'assombrissement du limbe stellaire à partir des grilles **Phoenix**, **Stagger**, **Atlas** (https://github.com/ucl-exoplanets/ExoTETHyS)
   - Auteurs : **Giuseppe Morello** et collaborateurs (UCL Exoplanets)
-  - Utilisé dans le **workflow ExoPlanetPie natif** de NPOAP pour le calcul des LDC en loi **Claret-4** sur les filtres TESS, Kepler, Johnson, Cousins, Sloan, Gaia, etc. ; NPOAP implémente une **chaîne de repli** automatique (Phoenix_2018 → Stagger_2018 → Atlas_2000 → Phoenix_2012 → Atlas_1993) ainsi qu'un *clipping* des paramètres stellaires (Teff, log g, [Fe/H]) avant l'appel
+  - Utilisé dans le **workflow ExTTV natif** de NPOAP pour le calcul des LDC en loi **Claret-4** sur les filtres TESS, Kepler, Johnson, Cousins, Sloan, Gaia, etc. ; NPOAP implémente une **chaîne de repli** automatique (Phoenix_2018 → Stagger_2018 → Atlas_2000 → Phoenix_2012 → Atlas_1993) ainsi qu'un *clipping* des paramètres stellaires (Teff, log g, [Fe/H]) avant l'appel
   - **Citation** : Morello, Tsiaras, Howarth, Homeier (2020), *AJ*, 159, 75 ; DOI [10.3847/1538-3881/ab63dc](https://doi.org/10.3847/1538-3881/ab63dc)
   - Licence GPL-3.0
 
 - **lightkurve** : Bibliothèque Python pour l'analyse de courbes TESS / Kepler / K2 (https://lightkurve.github.io/lightkurve/)
   - Développée par les **Kepler/TESS Guest Observer Office** (NASA Ames / STScI) et la communauté open-source
-  - Utilisée dans le **workflow ExoPlanetPie natif** de NPOAP pour la recherche (`search_lightcurve`) et le téléchargement des courbes TESS / Kepler depuis le **MAST**, l'application des *quality bitmasks* et l'export CSV (BJD, flux, erreur) vers `output/exoplanetpie/1_RawFiles/`
+  - Utilisée dans le **workflow ExTTV natif** de NPOAP pour la recherche (`search_lightcurve`) et le téléchargement des courbes TESS / Kepler depuis le **MAST**, l'application des *quality bitmasks* et l'export CSV (BJD, flux, erreur) vers `output/exttv/1_RawFiles/`
   - **Citation** : Lightkurve Collaboration (2018), ASCL: 1812.013
   - Licence MIT
 
 - **Wōtan (wotan)** : détrendage robuste de séries temporelles pour la photométrie de transits et, plus généralement, les courbes de lumière (https://github.com/hippke/wotan)
   - Développé par **Michael Hippke** et collaborateurs ; interface Python unifiée pour de nombreux estimateurs (biweight, médiane, splines, etc.)
   - Utilisé dans NPOAP en **option** dans le viewer d’affinage du temps de transit central (Analyse de données → période → courbe avec marqueurs) : `flatten` avec **masque transit** dérivé du Tc courant et de la largeur T14 saisie, puis normalisation locale hors transit
-  - Utilisé également dans le **workflow ExoPlanetPie natif** (panneau droit de l'onglet *Photométrie Exoplanètes*) pour la normalisation / détrendage des courbes TESS/Kepler avant l'ajustement bayésien batman + ultranest
+  - Utilisé également dans le **workflow ExTTV natif** (panneau droit de l'onglet *Photométrie Exoplanètes*) pour la normalisation / détrendage des courbes TESS/Kepler avant l'ajustement bayésien batman + ultranest
   - Utilisé également dans l’onglet **Photométrie astéroïdes** (analyse de courbe de lumière, cadre **Détrendage**) : méthodes **Wōtan biweight** et **Wōtan median** sur toute la série, via le module `core/asteroid_lc_detrend.py` (fenêtre temporelle en jours, automatique ou saisie ; les options Wōtan n’apparaissent que si le paquet `wotan` est installé)
   - **Citation** : Hippke, David, Mulders & Heller (2019), *AJ*, 158, 143 ; DOI [10.3847/1538-3881/ab3984](https://doi.org/10.3847/1538-3881/ab3984) ; arXiv:1906.00966
   - Licence MIT
@@ -137,7 +137,7 @@ NPOAP s’appuie sur de nombreuses bibliothèques et services open-source de la 
 
 - **ultranest** : Bibliothèque d'échantillonnage bayésien avec nested sampling (https://johannesbuchner.github.io/UltraNest/)
   - Auteur : **Johannes Buchner**
-  - Utilisée pour le fitting bayésien des modèles N-body aux observations TTV (onglet Analyse de Données) **et** pour l'ajustement bayésien des transits dans le **workflow ExoPlanetPie natif** (panneau droit de l'onglet *Photométrie Exoplanètes*)
+  - Utilisée pour le fitting bayésien des modèles N-body aux observations TTV (onglet Analyse de Données) **et** pour l'ajustement bayésien des transits dans le **workflow ExTTV natif** (panneau droit de l'onglet *Photométrie Exoplanètes*)
   - Alternative robuste aux méthodes MCMC pour l'estimation de paramètres
   - Utilise l'algorithme MLFriends (Buchner, 2014; 2019) pour le nested sampling Monte Carlo
   - Permet de dériver les distributions de probabilité a posteriori et l'évidence bayésienne
@@ -347,14 +347,14 @@ NPOAP s’appuie sur de nombreuses bibliothèques et services open-source de la 
   - Algorithme utilisé par UltraNest pour le nested sampling
   - Permet de dériver les distributions de probabilité a posteriori et l'évidence bayésienne
 
-### Modélisation et ajustement de transits exoplanétaires (workflow ExoPlanetPie natif)
+### Modélisation et ajustement de transits exoplanétaires (workflow ExTTV natif)
 
 - **Mandel & Agol (2002)** : "Analytic Light Curves for Planetary Transit Searches", *ApJ*, 580, L171
   - Formules analytiques pour les courbes de transit avec assombrissement du limbe
   - DOI: [10.1086/345520](https://doi.org/10.1086/345520) — base théorique de `batman-package`
 
 - **Kreidberg (2015)** : "batman: BAsic Transit Model cAlculatioN in Python", *PASP*, 127, 1161
-  - Article principal de la bibliothèque batman utilisée par le workflow ExoPlanetPie natif
+  - Article principal de la bibliothèque batman utilisée par le workflow ExTTV natif
   - DOI: [10.1086/683602](https://doi.org/10.1086/683602)
 
 - **Morello, Tsiaras, Howarth & Homeier (2020)** : "ExoTETHyS: Tools for Exoplanetary Transits around Host Stars", *AJ*, 159, 75
@@ -362,7 +362,7 @@ NPOAP s’appuie sur de nombreuses bibliothèques et services open-source de la 
   - DOI: [10.3847/1538-3881/ab63dc](https://doi.org/10.3847/1538-3881/ab63dc)
 
 - **Claret (2000)** : "A new non-linear limb-darkening law for LTE stellar atmosphere models", *A&A*, 363, 1081
-  - Loi à quatre coefficients utilisée par ExoTETHyS et le workflow ExoPlanetPie natif
+  - Loi à quatre coefficients utilisée par ExoTETHyS et le workflow ExTTV natif
 
 - **Lightkurve Collaboration (2018)** : "Lightkurve: Kepler and TESS time series analysis in Python", *Astrophysics Source Code Library*, ascl:1812.013
   - Bibliothèque utilisée pour les requêtes MAST et le téléchargement des courbes TESS / Kepler
@@ -407,8 +407,8 @@ Nous remercions particulièrement :
 - L'équipe **BD-J** (Benjamin Johnson et collaborateurs) pour Prospector et sedpy, outils essentiels pour l'analyse spectroscopique avancée
 - L'équipe **FSPS** (Charlie Conroy et collaborateurs) pour leur code de synthèse de populations stellaires
 - L'équipe **UCL Exoplanets** pour **pylightcurve** et **ExoTETHyS** (Giuseppe Morello, Angelos Tsiaras et collaborateurs)
-- **Laura Kreidberg** pour **batman-package**, modèle analytique de transit indispensable au workflow ExoPlanetPie natif
-- **Johannes Buchner** pour **UltraNest** (nested sampling MLFriends), utilisé dans les ajustements bayésiens TTV et le workflow ExoPlanetPie natif
+- **Laura Kreidberg** pour **batman-package**, modèle analytique de transit indispensable au workflow ExTTV natif
+- **Johannes Buchner** pour **UltraNest** (nested sampling MLFriends), utilisé dans les ajustements bayésiens TTV et le workflow ExTTV natif
 - Les équipes **Kepler / TESS Guest Observer Office** (NASA Ames / STScI) et la communauté **lightkurve** pour l'accès au MAST et l'écosystème d'analyse TESS / Kepler
 - **Michael Hippke** et collaborateurs pour **Wōtan** (wotan), outil de référence pour le détrendage de courbes de lumière de transits
 - La communauté astronomique open-source pour ses contributions continues et le partage de connaissances qui rendent des outils comme NPOAP possibles

@@ -259,7 +259,7 @@ Ce n’est **pas** un substitut à HOPS (transits exoplanètes guidés) ni à ST
 - Paramètres trop agressifs → fausses détections sur fond bruité.
 - Champ ou rotation trop variable entre poses → échec du matching triangles.
 - Mélanger plusieurs champs / filtres dans le même dossier.
-- Attendre un fit de transit exoplanète : ce n’est pas le rôle de SPDE (passer par HOPS / ExoPlanetPie).
+- Attendre un fit de transit exoplanète : ce n’est pas le rôle de SPDE (passer par HOPS / ExTTV).
 
 ---
 
@@ -289,11 +289,11 @@ Pour le détail du flux HOPS (six étapes, exports ExoClock/ETD/AAVSO, différen
 
 **Pièges** : chemins relatifs ; première frame mauvaise ; comparateurs variables ; filtre incohérent. Ne pas retirer `tkinter`.
 
-### 7.2 ExoPlanetPie natif (droite)
+### 7.2 ExTTV natif (droite)
 
 Sous-onglets A→H : Satellite Data ; NASA/AAVSO ; Get Planet ; Prepare Data ; Transit Fitter ; Merger ; TTV ; Visualizer.
 
-### Workflow ExoPlanetPie
+### Workflow ExTTV
 
 **Prérequis** : paquets `lightkurve`, `batman`, `ultranest`, `ExoTETHyS`, `wotan` (selon profil) ; réseau MAST / catalogues.
 
@@ -307,7 +307,7 @@ Sous-onglets A→H : Satellite Data ; NASA/AAVSO ; Get Planet ; Prepare Data ; T
 6. **F/G/H** — fusion mid-times, TTV, visualisation.
 
 **Entrées** : nom planète / LC CSV / produits MAST.  
-**Sorties** : `output/exoplanetpie/` (raw, préparées, fits, TTV…).
+**Sorties** : `output/exttv/` (raw, préparées, fits, TTV…).
 
 **Enchaînement** : Get Planet → Satellite → Prepare → Fitter → TTV.
 
@@ -501,7 +501,7 @@ Onglet parent avec jusqu’à 3 sous-onglets.
 - **Édition FITS** : nettoyer / fusionner (TIME trié, colonnes homogènes).
 - **TESS** : priors, normalisation LcTools → `.txt`, catalogues TESS EBS / exoplanètes.
 
-**Enchaînement** : Catalogues → Analyse d’amas / Étoiles / ExoPlanetPie.
+**Enchaînement** : Catalogues → Analyse d’amas / Étoiles / ExTTV.
 
 **Pièges** : rayon trop grand (timeout) ; fusion FITS de schémas incompatibles ; quotas MAST.
 
@@ -530,7 +530,7 @@ Toujours commencer par un **Accueil** cohérent (site, gain, API).
 | `doc/HOPS-MANUEL.pdf` | HOPS modifié + officiel 3.3 FR |
 | `README.md` / `README_INSTALLATION.md` | Install / lancement |
 | `docs/MANUEL_UTILISATEUR.md` | Détail exhaustif |
-| `docs/EXOPLANETPIE_MODE_EMPLOI.md` | ExoPlanetPie |
+| `docs/EXTTV_MODE_EMPLOI.md` | ExTTV |
 | `docs/ACKNOWLEDGEMENTS.md` | Crédits |
 | `tabs_enabled.json` | Onglets actifs |
 

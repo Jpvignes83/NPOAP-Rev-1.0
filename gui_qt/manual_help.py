@@ -32,8 +32,8 @@ def user_manual_path() -> Path:
     return _repo_root() / "docs" / "MANUEL_UTILISATEUR.md"
 
 
-def exoplanetpie_quickstart_path() -> Path:
-    return _repo_root() / "docs" / "EXOPLANETPIE_MODE_EMPLOI.md"
+def exttv_quickstart_path() -> Path:
+    return _repo_root() / "docs" / "EXTTV_MODE_EMPLOI.md"
 
 
 # Fragments d’ancrage = cibles du sommaire du manuel (miroir de gui.manual_help)
@@ -61,7 +61,7 @@ ANCHOR_LINE_MARKERS: dict[str, str] = {
     "14-conseils-généraux": "## 16. Conseils généraux",
     "onglet-catalogues": '<a id="onglet-catalogues"></a>',
     "analyse-amas-open-clusters": '<a id="analyse-amas-open-clusters"></a>',
-    "48-workflow-exoplanetpie-natif": '<a id="48-workflow-exoplanetpie-natif"></a>',
+    "48-workflow-exttv-natif": '<a id="48-workflow-exttv-natif"></a>',
 }
 
 
@@ -150,16 +150,16 @@ def open_user_manual_chapter(
     )
 
 
-def open_exoplanetpie_quickstart(parent: QWidget | None = None) -> None:
-    """Mode d'emploi ExoPlanetPie (docs/EXOPLANETPIE_MODE_EMPLOI.md)."""
-    path = exoplanetpie_quickstart_path()
+def open_exttv_quickstart(parent: QWidget | None = None) -> None:
+    """Mode d'emploi ExTTV (docs/EXTTV_MODE_EMPLOI.md)."""
+    path = exttv_quickstart_path()
     if not path.is_file():
         QMessageBox.critical(
             parent,
-            "Mode d'emploi ExoPlanetPie",
+            "Mode d'emploi ExTTV",
             f"Fichier introuvable :\n{path}\n\n"
             "Réinstallez la distribution ou restaurez "
-            "docs/EXOPLANETPIE_MODE_EMPLOI.md.",
+            "docs/EXTTV_MODE_EMPLOI.md.",
         )
         return
     try:
@@ -167,15 +167,15 @@ def open_exoplanetpie_quickstart(parent: QWidget | None = None) -> None:
     except OSError as exc:
         QMessageBox.critical(
             parent,
-            "Mode d'emploi ExoPlanetPie",
+            "Mode d'emploi ExTTV",
             f"Lecture impossible :\n{exc}",
         )
         return
 
     _show_text_dialog(
         parent,
-        window_title="NPOAP — Mode d'emploi ExoPlanetPie",
-        source_label="docs/EXOPLANETPIE_MODE_EMPLOI.md",
+        window_title="NPOAP — Mode d'emploi ExTTV",
+        source_label="docs/EXTTV_MODE_EMPLOI.md",
         body=raw,
     )
 

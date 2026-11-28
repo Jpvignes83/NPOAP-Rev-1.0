@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Photométrie exoplanètes — shell HOPS (panneau Qt) + ExoPlanetPie A–H.
+"""Photométrie exoplanètes — shell HOPS (panneau Qt) + ExTTV A–H.
 
 HOPS : intégration Qt via ``gui_qt.hops_panel.HopsPanel`` (QProcess dédié,
 journal, statut) — pas d'embed Tk dans le process NPOAP-Qt.
@@ -40,7 +40,7 @@ from PySide6.QtWidgets import (
 )
 
 import config
-from core.exoplanetpie_pipeline import (
+from core.exttv_pipeline import (
     SUPPORTED_FILTERS,
     PlanetParams,
     TransitFitResult,
@@ -66,7 +66,7 @@ from gui_qt.helpers.worker import run_in_thread
 from gui_qt.hops_panel import HopsPanel
 from gui_qt.manual_help import (
     add_manual_help_header,
-    open_exoplanetpie_quickstart,
+    open_exttv_quickstart,
     open_user_manual_chapter,
 )
 from gui_qt.theme import muted_label_qss
@@ -95,7 +95,7 @@ _PLANET_FIELDS: list[tuple[str, str]] = [
 
 
 def default_work_root() -> Path:
-    base = Path(config.OUTPUT_DIR) / "exoplanetpie"
+    base = Path(config.OUTPUT_DIR) / "exttv"
     base.mkdir(parents=True, exist_ok=True)
     return base
 
@@ -162,8 +162,8 @@ class _Phase3bStub(QWidget):
         layout.addStretch(1)
 
 
-class ExoplanetPieWorkflowTab(QWidget):
-    """Panneau droit : workflow ExoPlanetPie natif A–H."""
+class ExTTVWorkflowTab(QWidget):
+    """Panneau droit : workflow ExTTV natif A–H."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -180,17 +180,17 @@ class ExoplanetPieWorkflowTab(QWidget):
         root.setContentsMargins(4, 4, 4, 4)
 
         help_bar = QHBoxLayout()
-        caption = QLabel("Workflow ExoPlanetPie natif — batman + ultranest + ExoTETHyS")
+        caption = QLabel("Workflow ExTTV natif — batman + ultranest + ExoTETHyS")
         caption.setStyleSheet(muted_label_qss() + "font-style: italic;")
         help_bar.addWidget(caption, stretch=1)
         btn_man = QPushButton("Manuel §4.8…")
         btn_man.clicked.connect(
             lambda: open_user_manual_chapter(
-                "48-workflow-exoplanetpie-natif", self.window()
+                "48-workflow-exttv-natif", self.window()
             )
         )
         btn_qs = QPushButton("Mode d'emploi rapide")
-        btn_qs.clicked.connect(lambda: open_exoplanetpie_quickstart(self.window()))
+        btn_qs.clicked.connect(lambda: open_exttv_quickstart(self.window()))
         help_bar.addWidget(btn_man)
         help_bar.addWidget(btn_qs)
         root.addLayout(help_bar)
@@ -943,11 +943,11 @@ class ExoplanetPieWorkflowTab(QWidget):
 
 
 class PhotometryExoplanetsTab(QWidget):
-    """Onglet : HOPS (gauche, panneau Qt/QProcess) + ExoPlanetPie (droite)."""
+    """Onglet : HOPS (gauche, panneau Qt/QProcess) + ExTTV (droite)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.data_analysis_tab: ExoplanetPieWorkflowTab | None = None
+        self.data_analysis_tab: ExTTVWorkflowTab | None = None
         self.hops_panel: HopsPanel | None = None
 
         root = QVBoxLayout(self)
@@ -963,20 +963,20 @@ class PhotometryExoplanetsTab(QWidget):
         )
         splitter.addWidget(self.hops_panel)
 
-        # ── Droite : ExoPlanetPie ─────────────────────────────────────────
+        # ── Droite : ExTTV ─────────────────────────────────────────
         right = QWidget()
         right_l = QVBoxLayout(right)
         right_l.setContentsMargins(2, 2, 2, 2)
         workflow_box = QGroupBox(
-            "Workflow ExoPlanetPie natif (batman · ultranest · ExoTETHyS)"
+            "Workflow ExTTV natif (batman · ultranest · ExoTETHyS)"
         )
         wf_l = QVBoxLayout(workflow_box)
         try:
-            self.data_analysis_tab = ExoplanetPieWorkflowTab(workflow_box)
+            self.data_analysis_tab = ExTTVWorkflowTab(workflow_box)
             wf_l.addWidget(self.data_analysis_tab)
         except Exception as exc:
-            logger.exception("ExoPlanetPie workflow indisponible")
-            err = QLabel(f"ExoPlanetPie workflow indisponible :\n{exc}")
+            logger.exception("ExTTV workflow indisponible")
+            err = QLabel(f"ExTTV workflow indisponible :\n{exc}")
             err.setWordWrap(True)
             err.setStyleSheet("color: #C45C5C;")
             wf_l.addWidget(err)

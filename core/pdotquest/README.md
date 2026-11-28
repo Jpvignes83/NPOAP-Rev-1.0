@@ -1,7 +1,7 @@
 # core.pdotquest — Ṗ / O−C pour NPOAP
 
 Package léger inspiré de [PdotQuest](https://github.com/AeoN400/PdotQuest) (MIT),
-réécrit pour s’intégrer à NPOAP / ExoPlanetPie.
+réécrit pour s’intégrer à NPOAP / ExTTV.
 
 ## Rôle
 
@@ -12,7 +12,7 @@ réécrit pour s’intégrer à NPOAP / ExoPlanetPie.
 
 et rapporte **\(\dot{P}\)** en **ms/an**, BIC, résidus O−C.
 
-Ce n’est **pas** un fit de courbe de lumière (voir ExoPlanetPie / batman).
+Ce n’est **pas** un fit de courbe de lumière (voir ExTTV / batman).
 
 ## Usage
 
@@ -25,7 +25,7 @@ print(res.summary())
 print(res.quadratic.pdot_ms_per_yr)  # ms/an
 ```
 
-Depuis les lignes ExoPlanetPie :
+Depuis les lignes ExTTV :
 
 ```python
 from core.pdotquest import from_midtimes_rows, compare_ephemerides
@@ -34,7 +34,7 @@ times, errs, p0 = from_midtimes_rows(rows, period0_d=1.09142)
 res = compare_ephemerides(times, errs, p0, use_mcmc=False)
 ```
 
-Dans l’UI ExoPlanetPie (onglet G. TTV) : modèle **`pdot`**.
+Dans l’UI ExTTV (onglet G. TTV) : modèle **`pdot`**.
 
 ## Dépendances
 

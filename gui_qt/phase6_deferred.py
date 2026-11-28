@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Phase 6 — périmètre livré (6a / 6b / 6c1 / 6c2) vs reporté.
 
-Document de suivi (pas d'UI). ExoPlanetPie F–H reste phase 3b (hors scope ici).
+Document de suivi (pas d'UI). ExTTV F–H reste phase 3b (hors scope ici).
 """
 
 from __future__ import annotations
