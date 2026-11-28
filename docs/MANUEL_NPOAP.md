@@ -293,6 +293,18 @@ Pour le détail du flux HOPS (six étapes, exports ExoClock/ETD/AAVSO, différen
 
 Sous-onglets A→H : Satellite Data ; NASA/AAVSO ; Get Planet ; Prepare Data ; Transit Fitter ; Merger ; TTV ; Visualizer.
 
+### But d’ExTTV
+
+**ExTTV** est le workflow **post-photométrie** du panneau droit : partir d’une
+**courbe de lumière** (TESS / Kepler / K2 via MAST, ou CSV local), récupérer les
+paramètres système, **ajuster les transits** (batman + UltraNest + ExoTETHyS) et
+produire des **mid-times** puis une analyse **TTV** (O − C).
+
+Il ne remplace pas **HOPS** (réduction FITS sol, gauche du même onglet) : HOPS
+extrait la photométrie depuis vos images ; ExTTV enchaîne **fit de transit →
+TTV** sur des LC déjà disponibles, sans binaire externe. Mode d’emploi détaillé :
+[`docs/EXTTV_MODE_EMPLOI.md`](EXTTV_MODE_EMPLOI.md).
+
 ### Workflow ExTTV
 
 **Prérequis** : paquets `lightkurve`, `batman`, `ultranest`, `ExoTETHyS`, `wotan` (selon profil) ; réseau MAST / catalogues.
