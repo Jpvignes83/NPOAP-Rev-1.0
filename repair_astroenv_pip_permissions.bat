@@ -5,6 +5,8 @@ REM ------------------------------------------------------------------
 REM Accorde au groupe Utilisateurs le droit Modification sur envs\astroenv
 REM (pip / site-packages). Utile si Miniconda est sous ProgramData et que
 REM pip renvoie WinError 5 sans etre administrateur.
+REM Accepte aussi les conditions d'utilisation (ToS) des canaux Anaconda
+REM requises par conda 26+ (CondaToSNonInteractiveError).
 REM Executer une fois en administrateur ^(clic droit sur ce fichier^).
 REM ------------------------------------------------------------------
 
@@ -43,6 +45,13 @@ if not defined CONDA_ROOT (
     pause
     exit /b 1
 )
+
+echo.
+echo Acceptation des conditions d'utilisation des canaux Anaconda ^(conda tos^)...
+set "CONDA_EXE=!CONDA_ROOT!\Scripts\conda.exe"
+"!CONDA_EXE!" tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+"!CONDA_EXE!" tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
+"!CONDA_EXE!" tos accept --override-channels --channel https://repo.anaconda.com/pkgs/msys2
 
 set "ASTRO_ENV_ROOT=!CONDA_ROOT!\envs\astroenv"
 if not exist "!ASTRO_ENV_ROOT!" (
