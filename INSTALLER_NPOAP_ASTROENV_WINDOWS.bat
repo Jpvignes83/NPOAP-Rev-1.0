@@ -95,6 +95,12 @@ echo Base  : !CONDA_ROOT!
 "!CONDA_EXE!" --version
 echo.
 
+REM Conda 26+ : accepter les ToS des canaux Anaconda (sinon CondaToSNonInteractiveError)
+echo Acceptation des conditions conda ^(tos^)...
+"!CONDA_EXE!" tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main >nul 2>&1
+"!CONDA_EXE!" tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r >nul 2>&1
+"!CONDA_EXE!" tos accept --override-channels --channel https://repo.anaconda.com/pkgs/msys2 >nul 2>&1
+
 set "ASTRO_PY=!CONDA_ROOT!\envs\astroenv\python.exe"
 if not exist "!ASTRO_PY!" (
     echo Creation de l'environnement "astroenv" ^(python=3.11^)...
@@ -157,7 +163,7 @@ if errorlevel 1 (
 
 echo.
 echo Mise a jour de pip...
-"!ASTRO_PY!" -m pip install --upgrade pip
+"!ASTRO_PY!" -m pip install --no-warn-script-location --upgrade pip
 if errorlevel 1 (
     echo ERREUR: mise a jour pip.
     if /i not "%NPOAP_INSTALLER_NESTED%"=="1" pause
@@ -169,7 +175,7 @@ echo Installation des paquets depuis requirements.txt...
 echo ^(selon le profil de cette distribution -- peut prendre plusieurs minutes^)
 echo Inclut PySide6 / pyqtgraph pour la GUI Qt Beta 2.0.
 echo.
-"!ASTRO_PY!" -m pip install -r "requirements.txt"
+"!ASTRO_PY!" -m pip install --no-warn-script-location -r "requirements.txt"
 set "PIP_RC=!errorlevel!"
 
 echo.
@@ -177,7 +183,7 @@ echo Verification rapide GUI / HOPS...
 "!ASTRO_PY!" -c "import PySide6, pyqtgraph; print('OK: PySide6 + pyqtgraph')" 2>nul
 if errorlevel 1 (
   echo ATTENTION: import PySide6/pyqtgraph echoue -- GUI Qt indisponible.
-  echo   Relancer : "!ASTRO_PY!" -m pip install "PySide6>=6.6" "pyqtgraph>=0.13"
+  echo   Relancer : "!ASTRO_PY!" -m pip install --no-warn-script-location "PySide6>=6.6" "pyqtgraph>=0.13"
 ) else (
   echo OK: PySide6 + pyqtgraph importables.
 )
