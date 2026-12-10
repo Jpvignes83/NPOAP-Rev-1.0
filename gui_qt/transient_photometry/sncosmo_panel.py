@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -38,8 +40,19 @@ class SncosmoPanel(QWidget):
         self._build_ui()
 
     def _build_ui(self) -> None:
-        root = QVBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+
+        # Ascenseur vertical : le panneau SN Ia dépasse souvent la hauteur de fenêtre
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+
+        content = QWidget()
+        root = QVBoxLayout(content)
+        root.setContentsMargins(0, 0, 4, 0)
 
         hint = QLabel(
             "Uniquement pour les supernovae de type Ia — pas pour les autres classes."
@@ -126,10 +139,15 @@ class SncosmoPanel(QWidget):
         root.addWidget(QLabel("Résultat"))
         self.result = QPlainTextEdit()
         self.result.setReadOnly(True)
+        self.result.setMinimumHeight(120)
         self.result.setPlainText(
             "sncosmo est installé via requirements.txt (installation standard NPOAP).\n"
         )
         root.addWidget(self.result, 1)
+        root.addStretch(0)
+
+        scroll.setWidget(content)
+        outer.addWidget(scroll, 1)
 
     def _browse_csv(self) -> None:
         path = get_open_file_name(
